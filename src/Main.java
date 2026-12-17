@@ -370,7 +370,7 @@ public class Main extends Activity{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;

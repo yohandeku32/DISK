@@ -27,6 +27,11 @@ final class Labels {
         return s.trim().replaceAll("\\s+"," ");
     }
 
+    void writeSong(Canvas c,String s,float x,float y,float size,float width,float curve,float tilt){
+        ink.setTextSize(size*.65f);
+        write(c,DiscText.shortTitle(s,ink.measureText(s)>width),x,y,size,width,curve,tilt);
+    }
+
     void write(Canvas c,String s,float x,float y,float size,float width,float curve,float tilt){
         ink.setTextSize(size);
         float w=ink.measureText(s);
@@ -71,35 +76,35 @@ final class Labels {
         c.save();c.scale(128f/220,128f/220);
         c.drawBitmap(sheet,new Rect(a-r,b-r,a+r,b+r),new RectF(-220,-220,220,220),new Paint(7));
         if(handwriting){
-            String author=clean(artist,"DISK"),song=clean(title,"Untitled");
+            String author=DiscText.first(clean(artist,"DISK")),song=DiscText.shortTitle(clean(title,"Untitled"),false);
             String track=String.format(Locale.US,"%02d",1+rng.nextInt(99));
             ink.setColor(i==4?0xefece9ef:0xf20c080c);
             ink.setTypeface(i==1||i==3||i==4?pen:marker);
             switch(i){
                 case 0: case 2:
                     write(c,author.toUpperCase(Locale.ROOT),0,-123,76,304,66,-2);
-                    write(c,i==2?song.toUpperCase(Locale.ROOT):song,0,172,69,320,-75,-3);
+                    writeSong(c,i==2?song.toUpperCase(Locale.ROOT):song,0,172,69,320,-75,-3);
                     if(i==2)star(c,151,0);
                     break;
                 case 1:
                     write(c,author,0,-107,69,302,32,-3);
-                    write(c,song,-23,155,78,201,0,-6);
+                    writeSong(c,song,-23,155,78,201,0,-6);
                     line(c,-24,164,76);
                     if(numbers)write(c,"#"+track,111,96,38,85,0,-13);
                     break;
                 case 3:
                     write(c,author,0,94,37,272,0,0);
-                    write(c,song,0,126,37,245,0,0);
+                    writeSong(c,song,0,126,37,245,0,0);
                     if(numbers)write(c,"Track "+track,0,159,36,210,0,1);
                     break;
                 case 4:
                     write(c,author,0,-104,74,276,15,-5);
-                    write(c,song,-15,154,74,217,0,-8);
+                    writeSong(c,song,-15,154,74,217,0,-8);
                     star(c,126,94);
                     break;
                 case 5:
                     write(c,author,0,110,40,250,0,-2);
-                    write(c,song,0,152,45,238,0,-4);
+                    writeSong(c,song,0,152,45,238,0,-4);
                     line(c,0,170,63);
                     break;
             }
