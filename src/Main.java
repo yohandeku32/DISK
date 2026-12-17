@@ -384,7 +384,7 @@ public class Main extends Activity{
     else if(i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;

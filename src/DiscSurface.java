@@ -152,13 +152,13 @@ final class DiscSurface {
                 text(c,"disc",145,-9,23,54,bold);
                 text(c,"80 MIN",145,19,18,73,bold);
                 p.setStrokeWidth(.85f);
-                c.drawLine(-130,134,130,134,p);
-                c.drawLine(-112,157,112,157,p);
+                c.drawLine(-104,177,104,177,p);
+                c.drawLine(-83,191,83,191,p);
                 p.setColor(0xffff7324);c.drawRect(-220,-70,220,-65,p);
                 break;
             case 5:
                 text(c,"VERBATIM",0,-187,13,82,serif);
-                text(c,"CD-R GOLD",0,161,18,130,italic);
+                text(c,"CD-R GOLD",0,188,18,130,italic);
                 text(c,"80 min",143,10,30,88,italic);
                 text(c,"COMPACT",-144,-11,9,55,bold);
                 text(c,"disc",-144,13,27,61,bold);

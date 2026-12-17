@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.12.0.txt']
+    paths: ['release-0.12.1.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.12.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.12.0.apk
-          aapt dump badging DISK-0.12.0.apk | head -8
-          sha256sum DISK-0.12.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.12.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.12.1.apk
+          aapt dump badging DISK-0.12.1.apk | head -8
+          sha256sum DISK-0.12.1.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.12.0.apk
+            DISK-0.12.1.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -122,7 +122,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.12.0.apk
+          adb install -g DISK-0.12.1.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -349,7 +349,7 @@ jobs:
                   x,y=round((k%2+.5)*unit),round((k//2+.5)*unit)
                   assert im.getpixel((x,y))<15
                   for sign in [-1,1]:
-                      region=im.crop((x-110,y+sign*263-82,x+110,y+sign*263+82))
+                      region=im.crop((x-110,y+sign*263-86,x+110,y+sign*263+86))
                       lo,hi=region.getextrema()
                       assert hi-lo>30,(page,k,sign,lo,hi)
           PY
@@ -381,4 +381,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.0 || gh release create v0.12.0 DISK-0.12.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.12.0 · Mixtape Collection' --notes '18 desain CD, 12 catatan spidol acak, nama artis pertama dan ornamen khas. Judul lagu tetap di LCD. Pengaturan > Piringan CD dan rotasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.12.1 || gh release create v0.12.1 DISK-0.12.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.12.1 · Mixtape Collection' --notes 'Proporsi tulisan spidol bagian bawah dipertahankan, dengan ruang lebih luas untuk dua baris. 18 desain CD, 12 catatan spidol acak, nama artis pertama dan ornamen khas. Judul lagu tetap di LCD. Pengaturan > Piringan CD dan rotasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

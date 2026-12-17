@@ -36,6 +36,26 @@ final class Labels {
         c.save();c.translate(x,y);c.scale(fx,fy);
         c.drawText(s,-box.exactCenterX(),-box.exactCenterY(),pen);c.restore();
     }
+    // Each note is one hand-lettered glyph, including its line breaks and underline.
+    // Use one scale factor so the pen strokes retain their original proportions.
+    private void noteInk(Canvas c,String phrase,int style){
+        pen.setTypeface(ink);
+        pen.setTextSize(512);
+        pen.setStyle(Paint.Style.FILL);
+        Rect bounds=new Rect();
+        pen.getTextBounds(phrase,0,phrase.length(),bounds);
+        if(bounds.isEmpty())return;
+        boolean sticker=style==12;
+        float width=sticker?201f:226f;
+        float height=sticker?82f:style==5?84f:91f;
+        float scale=Math.min(width/bounds.width(),height/bounds.height());
+        c.save();
+        c.translate(sticker?-20f:0f,style==5?124f:128f);
+        c.rotate(-2f);
+        c.scale(scale,scale);
+        c.drawText(phrase,-bounds.exactCenterX(),-bounds.exactCenterY(),pen);
+        c.restore();
+    }
     private void name(Canvas c,String artist,float x,float y,float w,float h){
         for(int n=0;n<ARTISTS.length;n++){
             if(artist.equalsIgnoreCase(ARTISTS[n])){fit(c,glyph(n),ink,x,y,w,h);return;}
@@ -63,9 +83,7 @@ final class Labels {
                 i==8||i==10?0xfa131950:i==15?0xfa66102e:0xf709080e);
             String phrase=glyph(n+ARTISTS.length);
             name(c,a,0,-128,i==16?216:257,82);
-            // Resting position: the hub ends at 77, the eject lip starts at 132.
-            if(i==12)fit(c,phrase,ink,-34,105,211,48);
-            else fit(c,phrase,ink,0,105,222,49);
+            noteInk(c,phrase,i);
             if(numbers&&(i==1||i==3))
                 fit(c,String.format(Locale.US,"#%02d",1+random.nextInt(99)),letters,141,i==1?65:54,49,23);
             doodle(c,i);
