@@ -59,11 +59,16 @@ public class Main extends Activity{
    public void afterTextChanged(android.text.Editable e){}
   });
  }
+ @Override public void onBackPressed(){
+  if(panel!=null&&panel.layout.editing)panel.layout.cancel();else super.onBackPressed();
+ }
  class Panel extends View{
+  final LayoutEditor layout=new LayoutEditor(this,prefs);
+  int activePart=-1;
   Panel(){super(Main.this);}
   Paint p=new Paint(7);
   int white=-1,gray=0xffbcbac2,purple=0xff872aff;
-  float scale,top,angle;long last;
+  float scale,angle;long last;
   void circle(Canvas c,float x,float y,float r,int color){p.setColor(color);c.drawCircle(x,y,r,p);}
   void label(Canvas c,String s,float x,float y,float size,int color,float width){
    p.setColor(color);p.setTextSize(size);
@@ -299,7 +304,7 @@ public class Main extends Activity{
   void controls(Canvas c,boolean on){
    long now=SystemClock.uptimeMillis();
    float dt=Math.max(1,Math.min(32,now-lastDraw));lastDraw=now;
-   c.save();c.scale(PANEL_SCALE,PANEL_SCALE,180,KEYS_Y);
+   layout.place(c,LayoutEditor.KEYS,KEYS_Y);c.scale(PANEL_SCALE,PANEL_SCALE,180,KEYS_Y);
    if(bezel==null)bezel=makeBezel();
    p.setColor(white);c.drawBitmap(bezel,null,bezelBox,p);
    for(int i=0;i<3;i++){
@@ -322,7 +327,7 @@ public class Main extends Activity{
    }
    c.restore();
    boolean down=pressed==3||released==3&&now<releaseAt;
-   c.save();c.translate(180,GEAR_Y);
+   layout.place(c,LayoutEditor.GEAR,GEAR_Y);c.translate(180,GEAR_Y);
    box(c,-38,-11,76,26,13,0xff111112);
    if(down){c.translate(0,2);c.scale(.97f,.97f);postInvalidateOnAnimation();}
    if(gear==null)gear=makeGear();
@@ -348,7 +353,7 @@ public class Main extends Activity{
   final Random shuffle=new Random();
   int style=-1,mode=prefs.getInt("discMode",0);
   float speed=prefs.getInt("rpm",20)/10f;
-  boolean wide,leftTouch;
+  boolean wide;
   Labels labels;
   Song labelSong;
   final ArrayList<Integer> bag=new ArrayList<>();
@@ -393,7 +398,7 @@ public class Main extends Activity{
   }
   int backdrop=prefs.getInt("backdrop",Color.BLACK);
   void settings(){
-   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Info DISK"};
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
@@ -403,7 +408,8 @@ public class Main extends Activity{
      color->prefs.edit().putInt("backdrop",color).apply());
     else if(i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.13.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(i==6)layout.start();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.14.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -513,8 +519,8 @@ public class Main extends Activity{
   protected void onDraw(Canvas c){
    c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
-   top=(getHeight()-(wide?340:704)*scale)/2;
-   c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);if(wide)c.translate(-160,-48);
+   layout.viewport(getWidth(),getHeight(),scale);
+   layout.begin(c);
    Song s=songs.isEmpty()?null:songs.get(index);
    if(s!=null&&shown!=index){
     shown=index;cover=null;angle=0;
@@ -525,7 +531,7 @@ public class Main extends Activity{
    }
    boolean on=live!=null&&live.playing();
    long now=SystemClock.uptimeMillis();if(on)angle=(angle+Math.min(50,now-last)*.028f*speed)%360;last=now;
-   c.save();c.translate(180,DISC_Y);
+   layout.place(c,LayoutEditor.DISC,DISC_Y);c.translate(180,DISC_Y);
    if(shell==null)hardware();
    p.setColor(white);c.drawBitmap(shell,null,bounds,p);
    c.save();c.rotate(angle);
@@ -542,13 +548,14 @@ public class Main extends Activity{
     c.save();c.rotate(angle);c.drawBitmap(matrixMark,null,markBox,p);c.restore();
    }
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
-   if(wide)c.translate(320,-335);
+
 
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
-   c.save();c.scale(PANEL_SCALE,PANEL_SCALE,180,475);
+   layout.place(c,LayoutEditor.LCD,475);c.scale(PANEL_SCALE,PANEL_SCALE,180,475);
    lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
    c.restore();
    controls(c,on);
+   layout.end(c);
    if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
   }
   int key(float x,float y){
@@ -570,18 +577,20 @@ public class Main extends Activity{
   });
   public boolean onTouchEvent(MotionEvent e){
    
-   float x=(e.getX()-getWidth()/2f)/scale+180,y=(e.getY()-top)/scale;
-   if(wide){
-    if(e.getActionMasked()==MotionEvent.ACTION_DOWN)leftTouch=x<180;
-    x+=leftTouch?160:-160;y+=leftTouch?48:383;
-   }
+   if(layout.editing)return layout.handle(e);
    int action=e.getActionMasked();
-   int k=key(x,y);
+   if(action==MotionEvent.ACTION_DOWN)activePart=layout.target(e);
+   if(activePart<0)return true;
+   float x=180+layout.localX(activePart,e.getX());
+   float y=layout.localY(activePart,e.getY())+(activePart==LayoutEditor.DISC?DISC_Y:
+     activePart==LayoutEditor.LCD?475:activePart==LayoutEditor.KEYS?KEYS_Y:GEAR_Y);
+   int k=activePart==LayoutEditor.GEAR?3:activePart==LayoutEditor.KEYS?key(x,y):-1;
+   if(activePart==LayoutEditor.GEAR&&action!=MotionEvent.ACTION_DOWN&&layout.target(e)!=activePart)k=-1;
    if(action==MotionEvent.ACTION_CANCEL){pressed=startKey=-1;scrub=-1;invalidate();return true;}
    if(action==MotionEvent.ACTION_DOWN){
     startKey=pressed=k;released=-1;
     if(k>=0)performHapticFeedback(k<3&&Build.VERSION.SDK_INT>=30?HapticFeedbackConstants.CLOCK_TICK:HapticFeedbackConstants.KEYBOARD_TAP);
-    if(y>=483&&y<=521&&x>=60&&x<=300&&live!=null&&live.ready)scrub=0;
+    if(activePart==LayoutEditor.LCD&&y>=483&&y<=521&&x>=60&&x<=300&&live!=null&&live.ready)scrub=0;
    }
    if(startKey>=0){
     pressed=k==startKey?k:-1;
@@ -600,11 +609,11 @@ public class Main extends Activity{
     }
     invalidate();return true;
    }
-   if(y<=DISC_Y+108&&Math.hypot(x-180,y-DISC_Y)<=158&&!songs.isEmpty()){discTaps.onTouchEvent(e);return true;}
+   if(activePart==LayoutEditor.DISC&&y<=DISC_Y+108&&Math.hypot(x-180,y-DISC_Y)<=158&&!songs.isEmpty()){discTaps.onTouchEvent(e);return true;}
    if(action!=MotionEvent.ACTION_UP)return true;
    if(songs.isEmpty()){scan();return true;}
-   if(Math.abs(x-180)<=34&&Math.abs(y-DISC_Y-129)<=21)library(false);
-   else if(y>=430&&y<483&&x>=50&&x<=310)library(false);
+   if(activePart==LayoutEditor.DISC&&Math.abs(x-180)<=34&&Math.abs(y-DISC_Y-129)<=21)library(false);
+   else if(activePart==LayoutEditor.LCD&&y>=430&&y<483&&x>=50&&x<=310)library(false);
    invalidate();return true;
   }
  }

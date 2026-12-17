@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.13.0.txt']
+    paths: ['release-0.14.0.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.13.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.13.0.apk
-          aapt dump badging DISK-0.13.0.apk | head -8
-          sha256sum DISK-0.13.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.14.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.14.0.apk
+          aapt dump badging DISK-0.14.0.apk | head -8
+          sha256sum DISK-0.14.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.13.0.apk
+            DISK-0.14.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -113,7 +113,7 @@ jobs:
           im=Image.open(sys.argv[1]+'.png').convert('RGB')
           # Find green LED rows relative to the first visible meter label.
           rows=[]
-          for y in range(int(im.height*.59),int(im.height*.72)):
+          for y in range(int(im.height*.08),int(im.height*.16)):
               n=sum(g>150 and g-r>45 and g-b>25 for r,g,b in (im.getpixel((x,y)) for x in range(int(im.width*.58),int(im.width*.85))))
               if n>12: rows.append(y)
           print(sys.argv[1],im.size,rows)
@@ -122,7 +122,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.13.0.apk
+          adb install -g DISK-0.14.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -217,7 +217,7 @@ jobs:
           frames=[Image.open('Spin%d.png'%i).convert('RGB') for i in range(1,5)]
           w,h=frames[0].size
           s=min(w/340,h/704)
-          x,y=w/2,h/2-134*s
+          x,y=w/2,h/2-12*s
           def delta(frame,rect):
               box=tuple(round(v) for v in rect)
               diff=ImageChops.difference(frames[0].crop(box),frame.crop(box))
@@ -253,7 +253,7 @@ jobs:
               wide=w>h
               scale=min(w/680,h/340) if wide else min(w/340,h/704)
               cx=w/2-(160*scale if wide else 0)
-              cy=h/2-(0 if wide else 134*scale)
+              cy=h/2-(0 if wide else 12*scale)
               for sign in [-1,1]:
                   pixels=[max(im.getpixel((round(cx+sign*dx*scale),round(cy+dy*scale)))) for dx in range(108,115) for dy in range(45,54)]
                   assert sum(v>22 for v in pixels)>len(pixels)*.65,(file,sign,pixels)
@@ -326,7 +326,7 @@ jobs:
               w,h=im.size
               s=min(w/340,h/704)
               def brightness(r):
-                  return statistics.median(im.getpixel((round(w/2+r*s*math.cos(i)),round(h/2-134*s+r*s*math.sin(i)))) for i in range(60))
+                  return statistics.median(im.getpixel((round(w/2+r*s*math.cos(i)),round(h/2-12*s+r*s*math.sin(i)))) for i in range(60))
               inner,outer=brightness(40),brightness(48)
               print(name,inner,outer)
               assert .65*outer<inner<1.06*outer
@@ -358,9 +358,56 @@ jobs:
           for name in ['Amber','SavedLCD']:
               im=Image.open(name+'.png').convert('RGB')
               assert im.getpixel((45,140))==Image.open('Restored.png').convert('RGB').getpixel((45,140))
-              r,g,b=ImageStat.Stat(im.crop((260,1230,525,1360))).mean
+              r,g,b=ImageStat.Stat(im.crop((260,205,525,335))).mean
               print(name,r,g,b)
               assert r-b>50
+          PY
+          adb shell input tap $(python gear.py)
+          sleep 1
+          adb shell uiautomator dump /sdcard/edit.xml
+          adb pull /sdcard/edit.xml ui.xml
+          read x y z < <(python locate.py 'Edit tampilan')
+          adb shell input tap "$x" "$y"
+          sleep 3
+          adb exec-out screencap -p > Editor.png
+          adb shell input swipe 540 232 465 168 520
+          adb shell input tap 540 1720
+          adb shell input tap 540 1720
+          adb shell input swipe 540 1369 630 1375 500
+          adb shell input tap 540 1720
+          adb shell input tap 900 1850
+          sleep 1
+          adb exec-out screencap -p > Edited.png
+          adb shell am force-stop id.deku.disk
+          adb shell am start -W -n id.deku.disk/.Main
+          sleep 3
+          adb exec-out screencap -p > Reopened.png
+          python - <<'PY'
+          from PIL import Image, ImageChops, ImageStat
+          def diff(a,b,box):
+              one,two=[Image.open(name+'.png').convert('RGB').crop(box) for name in (a,b)]
+              return max(ImageStat.Stat(ImageChops.difference(one,two)).mean)
+          for box in [(65,90,975,410),(100,1480,1000,1700)]:
+              assert diff('SavedLCD','Edited',box)>5
+              assert diff('Reopened','Edited',box)<4
+          PY
+          adb shell input tap 646 1592
+          sleep 4
+          adb shell dumpsys media_session | grep -E 'state=(3|PLAYING)'
+          adb shell input tap 646 1592
+          adb shell input tap $(python gear.py)
+          sleep 1
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb shell input tap 540 1850
+          adb shell input tap 900 1850
+          sleep 3
+          adb exec-out screencap -p > Reset.png
+          python - <<'PY'
+          from PIL import Image, ImageChops, ImageStat
+          box=(100,1480,1000,1700)
+          a,b=[Image.open(name+'.png').convert('RGB').crop(box) for name in ('SavedLCD','Reset')]
+          assert max(ImageStat.Stat(ImageChops.difference(a,b)).mean)<5
           PY
           adb uninstall id.deku.disk
           adb install -g Gallery.apk
@@ -410,4 +457,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.13.0 || gh release create v0.13.0 DISK-0.13.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.13.0 · LCD' --notes 'Warna LCD terpisah dari warna latar, kontrol 7% lebih kecil dan nama artis tanpa garis bawah. Nama artis dan judul di CD memakai huruf kapital. Pilih Judul lagu di CD untuk mengganti artis. Proporsi tulisan spidol bagian bawah dipertahankan, dengan ruang lebih luas untuk dua baris. 18 desain CD, 12 catatan spidol acak, nama artis pertama dan ornamen khas. Judul lagu tetap di LCD. Pengaturan > Piringan CD dan rotasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.14.0 || gh release create v0.14.0 DISK-0.14.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.14.0 · Layout Editor' --notes 'Opsi B untuk potret. Pengaturan > Edit tampilan untuk menggeser dan mengubah ukuran CD, LCD, playback dan setelan. Simpan terpisah per orientasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
