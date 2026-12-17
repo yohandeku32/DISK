@@ -134,7 +134,7 @@ public class Main extends Activity{
   }
   final RectF bounds=new RectF(-160,-160,160,160);
   final int ink=0xff101111;
-  final float[] centers={88,180,272};
+  final float[] centers={97,180,263};
   Bitmap display;
   String oldTitle,oldArtist;
   int oldTime=-1,oldDuration;
@@ -245,39 +245,63 @@ public class Main extends Activity{
    runLine(canvas,upperTitle,0,elapsed);runLine(canvas,upperArtist,1,elapsed);
    meters(canvas,song,on,t);
   }
-  Bitmap[] caps=new Bitmap[3];
-  Bitmap cap(int i){
-   if(caps[i]!=null)return caps[i];
-   Bitmap b=Bitmap.createBitmap(400,260,Bitmap.Config.ARGB_8888);
-   Canvas c=new Canvas(b);c.scale(4,4);c.translate(50,32);
-   float w=i==1?45:38,h=i==1?26:24;
-   shade(-h,h,0xffffffff,0xff676769,0xff303031,0xff141415);
-   box(c,-w,-h,2*w,2*h,10,white);finishPaint();
-   if(i==1)p.setShader(new SweepGradient(0,0,new int[]{0xffdedede,0xff98989a,0xfff4f4f5,0xffb2b2b4,0xffeeeeef,0xffa4a4a5,0xffededee,0xffa7a7a9,0xffdedede},null));
-   else shade(-h,h,0xff555557,0xff252527,0xff38383a,0xff18181a);
-   box(c,1-w,1.5f-h,2*w-2,2*h-3,9,white);finishPaint();
-   Random rng=new Random(3);
-   for(int row=-80;row<=80;row++)box(c,2-w,row*.24f,2*w-4,.2f,0,rng.nextBoolean()?0x0cffffff:0x0c000000);
-   return caps[i]=b;
+  final Bitmap[] keys=new Bitmap[3];
+  final RectF keyBox=new RectF(-42,-26,42,26);
+  final RectF bezelBox=new RectF(49,KEYS_Y-31,311,KEYS_Y+31);
+  final float[] depth=new float[3];
+  Bitmap bezel;
+  long lastDraw;
+  Bitmap makeBezel(){
+   Bitmap b=Bitmap.createBitmap(1048,248,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(b);c.scale(4,4);
+   shade(0,62,0xffa6a6a7,0xff353537,0xff121214,0xff38383a,0xff111113);
+   box(c,0,0,262,62,31,white);finishPaint();
+   shade(1,60,0xff454547,0xff1d1d20,0xff19191a);
+   box(c,1,1,260,59.5f,30,white);finishPaint();
+   box(c,5,5,252,52,26,0xff060607);
+   return b;
+  }
+  Bitmap makeKey(int i){
+   Bitmap b=Bitmap.createBitmap(336,208,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(b);c.scale(4,4);c.translate(42,26);
+   float left=i==0?22:2,right=i==2?22:2;
+   float[] radii={left,left,right,right,right,right,left,left};
+   float h=i==1?23:22;
+   Path shape=new Path();shape.addRoundRect(new RectF(-40.7f,-h,40.7f,h),radii,Path.Direction.CW);
+   c.clipPath(shape);
+   shade(-h,h,0xff99999a,0xff39393b,0xff202022,0xff0d0d0e);c.drawPaint(p);finishPaint();
+   shape.reset();shape.addRoundRect(new RectF(-40,-h+1.3f,40,h-2),radii,Path.Direction.CW);
+   c.clipPath(shape);
+   shade(-h,h,0xff5a595b,0xff303032,0xff242426,0xff18181a);c.drawPaint(p);finishPaint();
+   Random grain=new Random(77+i);
+   Paint dot=new Paint(1);dot.setStrokeWidth(.34f);
+   for(int j=0;j<8500;j++){
+    dot.setColor(grain.nextBoolean()?0x0dffffff:0x33000000);
+    c.drawPoint(grain.nextFloat()*82-41,grain.nextFloat()*46-23,dot);
+   }
+   return b;
   }
   void controls(Canvas c,boolean on){
    long now=SystemClock.uptimeMillis();
+   float dt=Math.max(1,Math.min(32,now-lastDraw));lastDraw=now;
+   if(bezel==null)bezel=makeBezel();
+   p.setColor(white);c.drawBitmap(bezel,null,bezelBox,p);
    for(int i=0;i<3;i++){
     boolean down=pressed==i||released==i&&now<releaseAt;
-    c.save();c.translate(centers[i],KEYS_Y);
-    float w=i==1?46:39;
-    box(c,-w,-24,2*w,55,11,0xff151516);
-    if(down){c.translate(0,3);c.scale(.96f,.96f);postInvalidateOnAnimation();}
-    p.setColor(white);c.drawBitmap(cap(i),null,new RectF(-50,-32,50,33),p);
-    if(i==1){
-     box(c,-9,18,18,4,2,purple);box(c,-8,19,16,2,1,on?white:0xffdacaff);
-    }
-    if(i==1&&on){box(c,-7,-9,5,18,1,ink);box(c,2,-9,5,18,1,ink);}
+    float z=depth[i]=down?Math.min(1,depth[i]+dt/38):Math.max(0,depth[i]-dt/95);
+    if(z>0||down)postInvalidateOnAnimation();
+    c.save();c.translate(centers[i],KEYS_Y+2.3f*z);
+    c.scale(1-.015f*z,1-.065f*z);
+    if(keys[i]==null)keys[i]=makeKey(i);
+    p.setColor(white);p.setAlpha(255-(int)(79*z));
+    c.drawBitmap(keys[i],null,keyBox,p);
+    int ivory=0xfff2eee2;
+    if(i==1&&on){box(c,-6,-8,4,16,1,ivory);box(c,2,-8,4,16,1,ivory);}
     else{
      if(i==0)c.scale(-1,1);
-     if(i!=1)box(c,5,-7,3,14,1,white);
-     Path tri=new Path();tri.moveTo(-7,i==1?-10:-7);tri.lineTo(i==1?9:5,0);tri.lineTo(-7,i==1?9:7);tri.close();
-     p.setPathEffect(new CornerPathEffect(1.6f));p.setColor(i==1?ink:white);c.drawPath(tri,p);p.setPathEffect(null);
+     if(i!=1)box(c,5,-7,2.7f,14,1,ivory);
+     Path tri=new Path();tri.moveTo(-6.5f,i==1?-9:-7);tri.lineTo(i==1?9:5,0);tri.lineTo(-6.5f,i==1?9:7);tri.close();
+     p.setPathEffect(new CornerPathEffect(1.3f));p.setColor(ivory);c.drawPath(tri,p);p.setPathEffect(null);
     }c.restore();
    }
    boolean down=pressed==3||released==3&&now<releaseAt;
@@ -309,7 +333,7 @@ public class Main extends Activity{
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.9.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.10.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -412,7 +436,7 @@ public class Main extends Activity{
   }
   int key(float x,float y){
    if(Math.abs(x-180)<=41&&Math.abs(y-GEAR_Y)<=24)return 3;
-   if(Math.abs(y-KEYS_Y)<=31)for(int i=0;i<3;i++)if(Math.abs(x-centers[i])<=(i==1?46:39))return i;
+   if(Math.abs(y-KEYS_Y)<=31&&x>=53&&x<=307)return x<138.5f?0:x<221.5f?1:2;
    return -1;
   }
   int startKey=-1;
@@ -435,7 +459,7 @@ public class Main extends Activity{
    if(action==MotionEvent.ACTION_CANCEL){pressed=startKey=-1;scrub=-1;invalidate();return true;}
    if(action==MotionEvent.ACTION_DOWN){
     startKey=pressed=k;released=-1;
-    if(k>=0)performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    if(k>=0)performHapticFeedback(k<3&&Build.VERSION.SDK_INT>=30?HapticFeedbackConstants.CLOCK_TICK:HapticFeedbackConstants.KEYBOARD_TAP);
     if(y>=483&&y<=521&&x>=60&&x<=300&&live!=null&&live.ready)scrub=0;
    }
    if(startKey>=0){
