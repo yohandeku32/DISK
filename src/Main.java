@@ -117,7 +117,6 @@ public class Main extends Activity{
   }
   final RectF bounds=new RectF(-160,-160,160,160);
   final int ink=0xff101111;
-  final int[] masks={63,6,91,79,102,109,125,7,127,111};
   final float[] centers={88,180,272};
   Bitmap display;
   String oldTitle,oldArtist;
@@ -126,40 +125,58 @@ public class Main extends Activity{
   float scrub=-1;
   long releaseAt;
   int released=-1;
+  final Stereo stereo=new Stereo(Main.this);
+  final Typeface titleFace=Typeface.createFromAsset(getAssets(),"DSEG14Classic-BoldItalic.ttf");
+  final Typeface artistFace=Typeface.createFromAsset(getAssets(),"DSEG14Classic-Italic.ttf");
+  final Typeface digitFace=Typeface.createFromAsset(getAssets(),"DSEG7Classic-Italic.ttf");
+  final Paint letter=new Paint(7);
   void digits(Canvas c,String text,float x){
-   c.save();c.translate(x,496);c.skew(-.1f,0);
-   c.scale(46f/(text.length()*11-6),1);
-   for(char ch:text.toCharArray()){
-    if(ch==':'){circle(c,2,5,1,ink);circle(c,2,10,1,ink);c.translate(5,0);continue;}
-    int bits=masks[ch-'0'];
-    for(int k=0;k<7;k++){
-     int color=(bits&(1<<k))!=0?ink:0x09000000;
-     if(k%3==0)box(c,1,k==0?0:k==3?13:6.5f,6,1.5f,.6f,color);
-     else box(c,k<3?7:0,k==1||k==5?1:7.7f,1.55f,5.8f,.6f,color);
-    }c.translate(11,0);
-   }c.restore();
+   letter.setTypeface(digitFace);letter.setColor(ink);letter.setTextSize(13);
+   letter.setTextScaleX(1);letter.setTextScaleX(45/letter.measureText(text));
+   c.drawText(text,x,509,letter);letter.setTextScaleX(1);
   }
-  Bitmap[] lettering=new Bitmap[2];
-  String[] lines=new String[2];
-  void matrixLine(Canvas c,String text,float y,float size){
-   int slot=y==426?0:1;
-   if(text.equals(lines[slot])){p.setColor(white);c.drawBitmap(lettering[slot],null,new RectF(71,y-1,291,y+26),p);return;}
-   lines[slot]=text;
-   Canvas dest=c;
-   lettering[slot]=Bitmap.createBitmap(880,108,Bitmap.Config.ARGB_8888);
-   c=new Canvas(lettering[slot]);c.scale(4,4);c.translate(-71,1-y);
-   Paint font=new Paint(7);font.setTextSize(16);font.setFakeBoldText(true);
-   float step=size/16;
-   int limit=(int)(218/step);
-   if(font.measureText(text)>limit){
-    int n=font.breakText(text,true,limit-font.measureText("…"),null);
-    text=text.substring(0,n)+"…";
+  long startText,lastMeter;
+  final float[] lamps={0,0};
+  String upperTitle="",upperArtist="";
+  void runLine(Canvas c,String text,int row,long elapsed){
+   letter.setTypeface(row==0?titleFace:artistFace);letter.setTextSize(row==0?14:10);
+   letter.setColor(ink);
+   if(!letter.hasGlyph("A"))letter.setTypeface(Typeface.MONOSPACE);
+   float width=letter.measureText(text);
+   float offset=0;
+   if(width>120){
+    float distance=width-120;
+    float phase=(elapsed%((long)(distance*42)+3200));
+    offset=Math.min(distance,Math.max(0,(phase-1600)/42));
    }
-   Bitmap mask=Bitmap.createBitmap(limit,22,Bitmap.Config.ARGB_8888);
-   new Canvas(mask).drawText(text,0,16,font);
-   for(int i=0;i<limit;i++)for(int j=0;j<22;j++)
-    if(Color.alpha(mask.getPixel(i,j))>90)circle(c,72+i*step,y+j*step,step*.445f,ink);
-   p.setColor(white);dest.drawBitmap(lettering[slot],null,new RectF(71,y-1,291,y+26),p);
+   c.save();c.clipRect(65,439,188,484);
+   c.drawText(text,66-offset,row==0?457:474,letter);c.restore();
+  }
+  void meters(Canvas c,Song song,boolean on,int time){
+   long now=SystemClock.uptimeMillis();
+   if(now-lastMeter>=33||!on){
+    int v=0;
+    if(song!=null&&on)v=stereo.at(song.uri,time,now);else stereo.reset();
+    float diff=Math.min(15,(now-lastMeter)*.041f);
+    lamps[0]=Math.max(v>>8,lamps[0]-diff);
+    lamps[1]=Math.max(v&255,lamps[1]-diff);
+    lastMeter=now;
+   }
+   box(c,194,442,101,30,4,0xff777879);
+   box(c,195,443,99,28,3,0xff171718);
+   letter.setTypeface(Typeface.DEFAULT_BOLD);letter.setTextSize(8);letter.setColor(0xffdddddd);
+   for(int row=0;row<2;row++){
+    float y=448+row*12;
+    c.drawText(row==0?"L":"R",199,y+5.5f,letter);
+    for(int j=0;j<15;j++){
+     float x=210+j*5.35f;
+     boolean lit=j<Math.round(lamps[row]);
+     int hue=j<10?0xff78f89a:0xffffbd4f;
+     if(lit)box(c,x-1,y-1,6,8,1.6f,(hue&0xffffff)|0x30000000);
+     box(c,x,y,3.9f,5.8f,.8f,lit?hue:0xff373737);
+     if(lit)box(c,x+.45f,y+.45f,3,1.1f,.35f,0x99ffffff);
+    }
+   }
   }
   void lcd(Canvas canvas,Song song,boolean on,int t,int d){
    String title=song==null?status:song.title,artist=song==null?"DISK / ONYX":song.artist;
@@ -169,11 +186,11 @@ public class Main extends Activity{
     if(display==null)display=Bitmap.createBitmap(1080,360,Bitmap.Config.ARGB_8888);
     display.eraseColor(0);Canvas c=new Canvas(display);c.scale(4,4);c.translate(-45,-414);
     // Panel coordinates start at 414.
-    shade(414,501,0xffddddde,0xff424244,0xff141416,0xff454546,0xff101011);
+    shade(414,501,0xff565659,0xff242427,0xff151517,0xff29292b,0xff101011);
     box(c,50,414,260,88,13,white);finishPaint();
-    box(c,58,421,244,74,10,0xff101011);
+    box(c,55,419,250,78,10,0xff101011);
     c.save();
-    Path glass=new Path();glass.addRoundRect(new RectF(60,423,300,493),9,9,Path.Direction.CW);c.clipPath(glass);
+    Path glass=new Path();glass.addRoundRect(new RectF(56,420,304,496),9,9,Path.Direction.CW);c.clipPath(glass);
     shade(423,493,0xff64686a,0xffacb1b2,0xffc7caca,0xffa1a4a5,0xff737578);
     c.drawPaint(p);finishPaint();
     if(on){
@@ -188,8 +205,9 @@ public class Main extends Activity{
     c.drawPaint(p);finishPaint();
     p.setShader(new LinearGradient(0,423,0,493,new int[]{0x90000000,0,0,0x40000000},new float[]{0,.095f,.91f,1},Shader.TileMode.CLAMP));
     c.drawPaint(p);finishPaint();
-    matrixLine(c,title,426,Math.max(15,Math.min(19,409f/Math.max(1,title.length()))));
-    matrixLine(c,artist,448,14);
+    if(!title.equals(oldTitle)||!artist.equals(oldArtist)){
+     startText=SystemClock.uptimeMillis();upperTitle=title.toUpperCase(Locale.ROOT);upperArtist=artist.toUpperCase(Locale.ROOT);
+    }
     c.translate(0,-24);
     if(on){Path a=new Path();a.moveTo(71,498);a.lineTo(79,503);a.lineTo(71,508);p.setColor(ink);c.drawPath(a,p);}
     else{box(c,71,498,2.5f,10,0,ink);box(c,76,498,2.5f,10,0,ink);}
@@ -206,6 +224,9 @@ public class Main extends Activity{
     oldTitle=title;oldArtist=artist;oldTime=t/1000;oldDuration=d;oldPlay=on;
    }
    p.setColor(white);canvas.drawBitmap(display,null,new RectF(45,430,315,520),p);
+   long elapsed=SystemClock.uptimeMillis()-startText;
+   runLine(canvas,upperTitle,0,elapsed);runLine(canvas,upperArtist,1,elapsed);
+   meters(canvas,song,on,t);
   }
   Bitmap[] caps=new Bitmap[3];
   Bitmap cap(int i){
@@ -396,7 +417,7 @@ public class Main extends Activity{
    if(songs.isEmpty()){scan();return true;}
    if(y<72&&x>255)new AlertDialog.Builder(Main.this).setItems(new String[]{"Pindai ulang dan hentikan musik","Info DISK"},(a,i)->{
     if(i==0){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else Toast.makeText(Main.this,"DISK · Onyx 0.7.0 · LibVLC",0).show();}).show();
+    else Toast.makeText(Main.this,"DISK · Onyx 0.8.0 · LibVLC",0).show();}).show();
    else if(y<72||y>355&&y<417||y>636)library(y>636&&x<180);
    else if(y>=430&&y<483)library(false);
    invalidate();return true;
