@@ -58,9 +58,9 @@ final class DiscSurface {
             for(int j=0;j<4;j++){
                 float r=56+15*j;
                 Path stripe=new Path();
-                stripe.moveTo(-83-r,-215);stripe.lineTo(-83-r,19);
-                stripe.arcTo(-83-r,19-r,-83+r,19+r,180,-90,false);
-                stripe.lineTo(230,19+r);
+                stripe.moveTo(-83-r,-215);stripe.lineTo(-83-r,-27);
+                stripe.arcTo(-83-r,-27-r,-83+r,-27+r,180,-90,false);
+                stripe.lineTo(230,-27+r);
                 p.setColor(colors[j]);c.drawPath(stripe,p);
             }
             p.setStyle(Paint.Style.FILL);
@@ -80,7 +80,7 @@ final class DiscSurface {
             }
         }
         p.setColor(lightInk(i)?0xe2edeae4:0xde16161c);
-        float x=i==16?-106:-151;
+        float x=i==16?-104:-151;
         float width=i==16?46:65;
         text(c,"CD-R",x,-24,20,width,Typeface.DEFAULT_BOLD);
         text(c,"700 MB",x,-5,13,width*.88f,Typeface.DEFAULT_BOLD);
@@ -146,19 +146,19 @@ final class DiscSurface {
                 else text(c,"DIGITAL AUDIO",-142,36,9,70,bold);
                 break;
             case 3:
-                text(c,"◀ TDK",-103,-120,25,85,bold);
-                text(c,"CD-R",-103,-87,31,86,italic);
-                text(c,"COMPACT",112,-121,9,55,bold);
-                text(c,"disc",112,-101,23,54,bold);
-                text(c,"80 MIN",145,29,21,78,bold);
-                p.setStrokeWidth(.95f);
-                for(int j=0;j<3;j++)c.drawLine(-147+20*j,94+j*32,147-20*j,94+j*32,p);
+                text(c,"TDK",-146,-20,22,65,bold);
+                text(c,"CD-R",-146,7,26,74,italic);
+                text(c,"COMPACT",145,-28,9,55,bold);
+                text(c,"disc",145,-9,23,54,bold);
+                text(c,"80 MIN",145,19,18,73,bold);
+                p.setStrokeWidth(.85f);
+                c.drawLine(-130,134,130,134,p);
+                c.drawLine(-112,157,112,157,p);
                 p.setColor(0xffff7324);c.drawRect(-220,-70,220,-65,p);
                 break;
             case 5:
-                text(c,"VERBATIM",0,-155,16,94,serif);
-                text(c,"CD-R GOLD",0,-118,28,187,italic);
-                text(c,"Archival Grade",0,-94,14,107,serif);
+                text(c,"VERBATIM",0,-187,13,82,serif);
+                text(c,"CD-R GOLD",0,161,18,130,italic);
                 text(c,"80 min",143,10,30,88,italic);
                 text(c,"COMPACT",-144,-11,9,55,bold);
                 text(c,"disc",-144,13,27,61,bold);

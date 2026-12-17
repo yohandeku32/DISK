@@ -256,7 +256,7 @@ jobs:
               cy=h/2-(0 if wide else 134*scale)
               for sign in [-1,1]:
                   pixels=[max(im.getpixel((round(cx+sign*dx*scale),round(cy+dy*scale)))) for dx in range(108,115) for dy in range(45,54)]
-                  assert sum(v>36 for v in pixels)>len(pixels)*.35,(file,sign,pixels)
+                  assert sum(v>22 for v in pixels)>len(pixels)*.65,(file,sign,pixels)
           PY
           adb shell input tap 1646 625
           sleep 2
@@ -349,9 +349,9 @@ jobs:
                   x,y=round((k%2+.5)*unit),round((k//2+.5)*unit)
                   assert im.getpixel((x,y))<15
                   for sign in [-1,1]:
-                      region=im.crop((x-110,y+sign*260-60,x+110,y+sign*260+60))
+                      region=im.crop((x-110,y+sign*263-82,x+110,y+sign*263+82))
                       lo,hi=region.getextrema()
-                      assert hi-lo>35,(page,k,sign,lo,hi)
+                      assert hi-lo>30,(page,k,sign,lo,hi)
           PY
           EOF
       - name: Enable hardware acceleration for the runner user

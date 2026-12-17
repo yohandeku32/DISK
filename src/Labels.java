@@ -32,7 +32,7 @@ final class Labels {
         pen.getTextBounds(s,0,s.length(),box);
         if(box.isEmpty())return;
         float fy=Math.min(h/box.height(),w/box.width()*1.24f);
-        float fx=Math.min(w/box.width(),fy*1.32f);
+        float fx=Math.min(w/box.width(),fy*(font==ink?1.75f:1.27f));
         c.save();c.translate(x,y);c.scale(fx,fy);
         c.drawText(s,-box.exactCenterX(),-box.exactCenterY(),pen);c.restore();
     }
@@ -62,17 +62,12 @@ final class Labels {
             pen.setColor(DiscSurface.lightInk(i)?0xedece9e4:
                 i==8||i==10?0xfa131950:i==15?0xfa66102e:0xf709080e);
             String phrase=glyph(n+ARTISTS.length);
-            if(i==3||i==5){
-                name(c,a,0,104,205,39);
-                fit(c,phrase,ink,0,152,204,49);
-            }else{
-                name(c,a,0,-128,i==16?231:257,82);
-                if(i==12)fit(c,phrase,ink,-24,129,213,76);
-                else if(i==16)fit(c,phrase,ink,0,151,210,54);
-                else fit(c,phrase,ink,0,129,237,83);
-            }
+            name(c,a,0,-128,i==16?216:257,82);
+            // Resting position: the hub ends at 77, the eject lip starts at 132.
+            if(i==12)fit(c,phrase,ink,-34,105,211,48);
+            else fit(c,phrase,ink,0,105,222,49);
             if(numbers&&(i==1||i==3))
-                fit(c,String.format(Locale.US,"#%02d",1+random.nextInt(99)),letters,141,i==1?65:-13,49,23);
+                fit(c,String.format(Locale.US,"#%02d",1+random.nextInt(99)),letters,141,i==1?65:54,49,23);
             doodle(c,i);
         }
         c.restore();
