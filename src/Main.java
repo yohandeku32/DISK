@@ -82,6 +82,19 @@ public class Main extends Activity{
   void rim(Canvas c,float radius,int... colors){
    p.setShader(new SweepGradient(0,0,colors,null));circle(c,0,0,radius,white);finishPaint();
   }
+  static final float DISC_Y=218, KEYS_Y=583, GEAR_Y=659;
+  void stamp(Canvas c,String text,float x,float baseline,float size,float width,boolean logo){
+   Paint stamp=new Paint(7);
+   stamp.setTextAlign(Paint.Align.CENTER);
+   stamp.setTypeface(Typeface.create(logo?"serif":"sans-serif",Typeface.BOLD));
+   stamp.setLetterSpacing(logo?.025f:text.equals("CD WALKMAN")?.26f:.045f);
+   stamp.setTextSize(size);
+   stamp.setTextScaleX(width/stamp.measureText(text));
+   stamp.setColor(0x99000000);
+   c.drawText(text,x,baseline+.45f,stamp);
+   stamp.setColor(x<0?0xffe1dfdb:0xffb8b7b5);
+   c.drawText(text,x,baseline,stamp);
+  }
   void hardware(){
    int side=Math.max(320,Math.min(1440,(int)Math.ceil(scale*320)));
    shell=Bitmap.createBitmap(side,side,Bitmap.Config.ARGB_8888);
@@ -113,6 +126,10 @@ public class Main extends Activity{
    box(c,-27,115,54,28,10,0xff080709);
    shade(118,140,0xff868489,0xff232225);box(c,-24,118,48,23,8,white);
    shade(119,139,0xff424145,0xff1b1a1e);box(c,-23,119,46,21,7,white);finishPaint();
+   stamp(c,"SONY",-54,105,12.8f,53,true);
+   stamp(c,"CD WALKMAN",-54,112,4.3f,50,false);
+   stamp(c,"MP3 • FLAC • ALAC",56,102,5.2f,55,false);
+   stamp(c,"DIGITAL STEREO",56,110,5.1f,45,false);
    Path eject=new Path();eject.moveTo(-6,130);eject.lineTo(0,124);eject.lineTo(6,130);p.setColor(white);c.drawPath(eject,p);box(c,-6,132,12,1.5f,.5f,white);
   }
   final RectF bounds=new RectF(-160,-160,160,160);
@@ -247,7 +264,7 @@ public class Main extends Activity{
    long now=SystemClock.uptimeMillis();
    for(int i=0;i<3;i++){
     boolean down=pressed==i||released==i&&now<releaseAt;
-    c.save();c.translate(centers[i],573);
+    c.save();c.translate(centers[i],KEYS_Y);
     float w=i==1?46:39;
     box(c,-w,-24,2*w,55,11,0xff151516);
     if(down){c.translate(0,3);c.scale(.96f,.96f);postInvalidateOnAnimation();}
@@ -263,11 +280,37 @@ public class Main extends Activity{
      p.setPathEffect(new CornerPathEffect(1.6f));p.setColor(i==1?ink:white);c.drawPath(tri,p);p.setPathEffect(null);
     }c.restore();
    }
-   for(int j=0;j<3;j++){
-    box(c,26,661+j*6,j==2?12:20,2.3f,1,white);
-    box(c,307,661+j*6,j==0?22:13,2.3f,1,white);
-   }
-   Path arrow=new Path();arrow.moveTo(324,666);arrow.lineTo(332,671);arrow.lineTo(324,676);c.drawPath(arrow,p);
+   boolean down=pressed==3||released==3&&now<releaseAt;
+   c.save();c.translate(180,GEAR_Y);
+   box(c,-38,-11,76,26,13,0xff111112);
+   if(down){c.translate(0,2);c.scale(.97f,.97f);postInvalidateOnAnimation();}
+   if(gear==null)gear=makeGear();
+   p.setColor(white);c.drawBitmap(gear,null,gearBox,p);c.restore();
+  }
+  Bitmap gear;
+  final RectF gearBox=new RectF(-38,-13,38,13);
+  Bitmap makeGear(){
+   Bitmap b=Bitmap.createBitmap(380,130,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(b);c.scale(5,5);c.translate(38,13);
+   shade(-12,12,0xffc8c7c5,0xff484849,0xff0f0f10,0xff5a5959);
+   box(c,-37,-12,74,24,12,white);finishPaint();
+   box(c,-36,-11,72,22,11,0xff111113);
+   shade(-10,10,0xff535355,0xff303031,0xff171719);
+   box(c,-35,-10,70,20,10,white);finishPaint();
+   for(int i=-20;i<21;i++)box(c,-30,i*.44f,60,.14f,0,0x0cffffff);
+   int ivory=0xffeeeae1;
+   circle(c,0,.45f,6,0xff080808);
+   for(int i=0;i<8;i++){box(c,-1.1f,-6.7f,2.2f,3,.35f,ivory);c.rotate(45);}
+   circle(c,0,0,5.35f,ivory);circle(c,0,0,2.45f,0xff181819);
+   return b;
+  }
+  void settings(){
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Info DISK"};
+   new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
+    if(i<2)library(i==1);
+    else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.9.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+   }).show();
   }
   Bitmap printed,source;
   Song printedSong;
@@ -346,8 +389,6 @@ public class Main extends Activity{
   protected void onDraw(Canvas c){
    c.drawColor(Color.BLACK);scale=Math.min(getWidth()/340f,getHeight()/704f);top=(getHeight()-704*scale)/2;
    c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);
-   c.save();c.translate(36,41);c.rotate(45);box(c,-12,0,14,3,1,white);box(c,-1,-11,3,14,1,white);c.restore();
-   for(int i=0;i<3;i++)circle(c,310+i*9,41,2.5f,white);
    Song s=songs.isEmpty()?null:songs.get(index);
    if(s!=null&&shown!=index){
     shown=index;cover=null;angle=0;
@@ -357,7 +398,7 @@ public class Main extends Activity{
    }
    boolean on=live!=null&&live.playing();
    long now=SystemClock.uptimeMillis();if(on)angle=(angle+Math.min(50,now-last)*.028f)%360;last=now;
-   c.save();c.translate(180,248);
+   c.save();c.translate(180,DISC_Y);
    if(shell==null)hardware();
    p.setColor(white);c.drawBitmap(shell,null,bounds,p);
    c.save();c.rotate(angle);
@@ -370,7 +411,8 @@ public class Main extends Activity{
    if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
   }
   int key(float x,float y){
-   if(y>=543&&y<=604)for(int i=0;i<3;i++)if(Math.abs(x-centers[i])<=(i==1?46:39))return i;
+   if(Math.abs(x-180)<=41&&Math.abs(y-GEAR_Y)<=24)return 3;
+   if(Math.abs(y-KEYS_Y)<=31)for(int i=0;i<3;i++)if(Math.abs(x-centers[i])<=(i==1?46:39))return i;
    return -1;
   }
   int startKey=-1;
@@ -400,7 +442,8 @@ public class Main extends Activity{
     pressed=k==startKey?k:-1;
     if(action==MotionEvent.ACTION_UP){
      released=pressed;releaseAt=SystemClock.uptimeMillis()+65;pressed=startKey=-1;
-     if(released>=0&&!songs.isEmpty())command(k==0?Math.floorMod(index-1,songs.size()):k==2?(index+1)%songs.size():-1);
+     if(released==3)settings();
+     else if(released>=0&&!songs.isEmpty())command(k==0?Math.floorMod(index-1,songs.size()):k==2?(index+1)%songs.size():-1);
     }
     invalidate();return true;
    }
@@ -412,14 +455,11 @@ public class Main extends Activity{
     }
     invalidate();return true;
    }
-   if(y>=72&&y<=355&&!songs.isEmpty()){discTaps.onTouchEvent(e);return true;}
+   if(y<=DISC_Y+108&&Math.hypot(x-180,y-DISC_Y)<=158&&!songs.isEmpty()){discTaps.onTouchEvent(e);return true;}
    if(action!=MotionEvent.ACTION_UP)return true;
    if(songs.isEmpty()){scan();return true;}
-   if(y<72&&x>255)new AlertDialog.Builder(Main.this).setItems(new String[]{"Pindai ulang dan hentikan musik","Info DISK"},(a,i)->{
-    if(i==0){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else Toast.makeText(Main.this,"DISK · Onyx 0.8.0 · LibVLC",0).show();}).show();
-   else if(y<72||y>355&&y<417||y>636)library(y>636&&x<180);
-   else if(y>=430&&y<483)library(false);
+   if(Math.abs(x-180)<=34&&Math.abs(y-DISC_Y-129)<=21)library(false);
+   else if(y>=430&&y<483&&x>=50&&x<=310)library(false);
    invalidate();return true;
   }
  }
