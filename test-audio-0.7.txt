@@ -1,2 +1,3 @@
 Check playback of ALAC and FLAC test tones
 Run playback checks
+Run playback checks
