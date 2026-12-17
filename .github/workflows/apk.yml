@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.10.0.txt']
+    paths: ['release-0.11.0.txt']
 permissions:
   contents: read
 jobs:
@@ -32,15 +32,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.10.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.10.0.apk
-          aapt dump badging DISK-0.10.0.apk | head -8
-          sha256sum DISK-0.10.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.11.0.apk
+          aapt dump badging DISK-0.11.0.apk | head -8
+          sha256sum DISK-0.11.0.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.10.0.apk
+            DISK-0.11.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -73,7 +73,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.10.0.apk
+          adb install -g DISK-0.11.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -136,6 +136,20 @@ jobs:
           echo "Settings opened"
           adb exec-out screencap -p > Settings.png
           python -c "assert float(open('BetaFLAC.row').read())-float(open('AlphaALAC.row').read())>20"
+          adb shell input keyevent BACK
+          adb shell settings put system accelerometer_rotation 0
+          adb shell settings put system user_rotation 1
+          sleep 4
+          adb exec-out screencap -p > Landscape.png
+          python - <<'PY'
+          from PIL import Image
+          im=Image.open('Landscape.png').convert('L')
+          w,h=im.size
+          assert w>h and all(im.crop((x,0,x+w//2,h)).getextrema()[1]>150 for x in [0,w//2])
+          PY
+          adb shell input tap 1646 625
+          sleep 2
+          adb shell dumpsys media_session | grep "description=BetaFLAC"
           EOF
       - name: Enable hardware acceleration for the runner user
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -164,4 +178,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.10.0 || gh release create v0.10.0 DISK-0.10.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.10.0 · Rocker' --notes 'Kontrol Rocker hitam, efek tekan individual dan getaran ringan. Tema penggemar independen, tidak berafiliasi dengan Sony. Casing klasik, panel lebih renggang dan tombol pengaturan baru. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.11.0 || gh release create v0.11.0 DISK-0.11.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.0 · Mixtape' --notes 'Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

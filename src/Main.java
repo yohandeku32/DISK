@@ -328,12 +328,50 @@ public class Main extends Activity{
    circle(c,0,0,5.35f,ivory);circle(c,0,0,2.45f,0xff181819);
    return b;
   }
+  final Random shuffle=new Random();
+  int style=-1,mode=prefs.getInt("discMode",0);
+  float speed=prefs.getInt("rpm",20)/10f;
+  boolean wide,leftTouch;
+  Labels labels;
+  final RectF smallFace=new RectF(-113,-113,113,113);
+  final String[] modes={"Acak • A–F","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition"};
+  void options(){
+   LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
+   int pad=(int)(22*getResources().getDisplayMetrics().density);
+   body.setPadding(pad,pad/2,pad,pad/2);
+   Button choice=new Button(Main.this);choice.setText(modes[mode]);body.addView(choice);
+   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,mode,(dlg,n)->{
+    mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
+    shown=-1;printedSong=null;printed=null;invalidate();dlg.dismiss();
+   }).show());
+   for(String key:new String[]{"marker","number"}){
+    CheckBox check=new CheckBox(Main.this);
+    check.setText(key.equals("marker")?"Tulisan spidol":"Nomor acak • B dan D");
+    check.setChecked(prefs.getBoolean(key,true));
+    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;printed=null;invalidate();});
+    body.addView(check);
+   }
+   TextView rate=new TextView(Main.this);body.addView(rate);
+   SeekBar bar=new SeekBar(Main.this);bar.setMax(50);bar.setMin(5);
+   bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+    public void onProgressChanged(SeekBar b,int n,boolean user){
+     speed=n/10f;rate.setText(String.format(Locale.getDefault(),"Rotasi CD  %.1f×",speed));invalidate();
+     if(user)prefs.edit().putInt("rpm",n).apply();
+    }
+    public void onStartTrackingTouch(SeekBar b){}
+    public void onStopTrackingTouch(SeekBar b){}
+   });
+   bar.setProgress(Math.round(speed*10));rate.setText(String.format(Locale.getDefault(),"Rotasi CD  %.1f×",speed));body.addView(bar);
+   ScrollView scroll=new ScrollView(Main.this);scroll.addView(body);
+   new AlertDialog.Builder(Main.this).setTitle("Piringan CD").setView(scroll).setPositiveButton("Selesai",null).show();
+  }
   void settings(){
-   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Info DISK"};
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.10.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+   else if(i==3)options();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -373,6 +411,11 @@ public class Main extends Activity{
    printed.eraseColor(0);printedSong=song;source=cover;
    Canvas c=new Canvas(printed);c.translate(450,450);c.scale(900f/256,900f/256);
    Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);c.clipPath(edge);
+   if(mode!=1&&song!=null){
+    if(labels==null)labels=new Labels(getAssets());
+    labels.draw(c,style,song.artist,song.title,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
+    finishDisc(c);return;
+   }
    shade(-128,128,0xfff7e7d2,0xffb4c1ce);
    circle(c,0,0,129,white);finishPaint();
    if(cover!=null){
@@ -411,24 +454,30 @@ public class Main extends Activity{
    circle(c,0,0,14.2f,Color.BLACK);
   }
   protected void onDraw(Canvas c){
-   c.drawColor(Color.BLACK);scale=Math.min(getWidth()/340f,getHeight()/704f);top=(getHeight()-704*scale)/2;
-   c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);
+   c.drawColor(Color.BLACK);wide=getWidth()>getHeight();
+   scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
+   top=(getHeight()-(wide?340:704)*scale)/2;
+   c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);if(wide)c.translate(-160,-48);
    Song s=songs.isEmpty()?null:songs.get(index);
    if(s!=null&&shown!=index){
     shown=index;cover=null;angle=0;
-    new Thread(()->{try{Bitmap b=getContentResolver().loadThumbnail(s.uri,new Size(800,800),null);
+    if(mode!=1)style=mode>=2?mode-2:style<0?shuffle.nextInt(6):(style+1+shuffle.nextInt(5))%6;
+    if(mode==1)    new Thread(()->{try{Bitmap b=getContentResolver().loadThumbnail(s.uri,new Size(800,800),null);
      Bitmap art=b.getConfig()==Bitmap.Config.HARDWARE?b.copy(Bitmap.Config.ARGB_8888,false):b;
      post(()->{if(!songs.isEmpty()&&songs.get(index)==s){cover=art;invalidate();}});}catch(Exception ignored){}}).start();
    }
    boolean on=live!=null&&live.playing();
-   long now=SystemClock.uptimeMillis();if(on)angle=(angle+Math.min(50,now-last)*.028f)%360;last=now;
+   long now=SystemClock.uptimeMillis();if(on)angle=(angle+Math.min(50,now-last)*.028f*speed)%360;last=now;
    c.save();c.translate(180,DISC_Y);
    if(shell==null)hardware();
    p.setColor(white);c.drawBitmap(shell,null,bounds,p);
-   c.save();c.rotate(angle);
+   boolean classic=mode!=1&&s!=null;
+   c.save();if(classic)c.translate(0,-17);c.rotate(angle);
    if(printed==null||printedSong!=s||source!=cover)printDisc(s);
-   p.setColor(white);c.drawBitmap(printed,null,face,p);
-   c.restore();c.drawCircle(0,0,127,sheen);p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
+   p.setColor(white);c.drawBitmap(printed,null,classic?smallFace:face,p);
+   c.restore();c.drawCircle(0,classic?-17:0,classic?112:127,sheen);
+   p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
+   if(wide)c.translate(320,-335);
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
    lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
    controls(c,on);
@@ -454,6 +503,10 @@ public class Main extends Activity{
   public boolean onTouchEvent(MotionEvent e){
    
    float x=(e.getX()-getWidth()/2f)/scale+180,y=(e.getY()-top)/scale;
+   if(wide){
+    if(e.getActionMasked()==MotionEvent.ACTION_DOWN)leftTouch=x<180;
+    x+=leftTouch?160:-160;y+=leftTouch?48:383;
+   }
    int action=e.getActionMasked();
    int k=key(x,y);
    if(action==MotionEvent.ACTION_CANCEL){pressed=startKey=-1;scrub=-1;invalidate();return true;}
