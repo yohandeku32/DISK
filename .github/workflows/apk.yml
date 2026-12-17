@@ -73,7 +73,7 @@ jobs:
           cat > check.sh <<'EOF'
           set -eu
           adb install -g DISK-0.9.0.apk
-          adb shell wm size 1080x2340
+          adb shell wm size reset
           adb shell settings put secure immersive_mode_confirmations confirmed
           for f in AlphaALAC.m4a BetaFLAC.flac; do
             adb push "$f" /sdcard/Music/
@@ -106,7 +106,7 @@ jobs:
             adb shell dumpsys media_session | grep -E 'state=(2|PAUSED).*position=[1-9][0-9]{2,}'
             adb shell cmd media_session dispatch next
           done
-          cat > gear.py <<'EOF'
+          cat > gear.py <<'GEAR'
           from PIL import Image
           im=Image.open('BetaFLAC.png').convert('L')
           w,h=im.size
@@ -114,7 +114,7 @@ jobs:
           ys=[y for y in range(int(h*.85),int(h*.965)) if sum(im.getpixel((i,y))>180 for i in range(x-16,x+16))>=5]
           assert ys, 'No centered settings glyph'
           print(x,ys[len(ys)//2])
-          EOF
+          GEAR
           adb shell input tap $(python gear.py)
           sleep 2
           adb shell uiautomator dump /sdcard/menu.xml
