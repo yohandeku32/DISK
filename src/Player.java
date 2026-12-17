@@ -14,6 +14,22 @@ public class Player extends Service {
  }
  static List<Song> songs=new ArrayList<>();
  static int index;
+ static boolean shuffle,repeat;
+ static int queued=-1;
+ static final ArrayDeque<Integer> history=new ArrayDeque<>();
+ static void resetOrder(){queued=-1;history.clear();}
+ static int nextIndex(){
+  int n=songs.size();
+  if(n<2)return 0;
+  if(!shuffle)return (index+1)%n;
+  if(queued<0||queued>=n||queued==index)
+   queued=(index+1+new Random().nextInt(n-1))%n;
+  return queued;
+ }
+ static int previousIndex(){
+  if(shuffle&&!history.isEmpty())return history.removeLast();
+  return Math.floorMod(index-1,Math.max(1,songs.size()));
+ }
  static Player live;
  org.videolan.libvlc.LibVLC engine;
  org.videolan.libvlc.MediaPlayer mp;
@@ -46,8 +62,8 @@ public class Player extends Service {
   session.setCallback(new MediaSession.Callback(){
    public void onPlay(){play();}
    public void onPause(){pause();}
-   public void onSkipToNext(){open(index+1);}
-   public void onSkipToPrevious(){open(index-1);}
+   public void onSkipToNext(){open(nextIndex());}
+   public void onSkipToPrevious(){open(previousIndex());}
    public void onSeekTo(long p){seek((int)p);}
    public void onStop(){stopSelf();}
   });
@@ -63,6 +79,10 @@ public class Player extends Service {
  boolean playing(){return active;}
  void open(int n){
   closeTrack();resume=false;
+  if(n!=index){
+   if(shuffle&&n==queued){history.addLast(index);if(history.size()>100)history.removeFirst();}
+   queued=-1;
+  }
   index=Math.floorMod(n,songs.size());
   update();
   try{
@@ -82,7 +102,7 @@ public class Player extends Service {
      case org.videolan.libvlc.MediaPlayer.Event.LengthChanged:
       if(ready)update();break;
      case org.videolan.libvlc.MediaPlayer.Event.EndReached:
-      open(index+1);break;
+      open(repeat?index:nextIndex());break;
      case org.videolan.libvlc.MediaPlayer.Event.EncounteredError:
       fail();break;
     }

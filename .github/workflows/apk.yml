@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.14.1.txt']
+    paths: ['release-0.15.0.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.14.1.apk aligned.apk
-          apksigner verify --verbose DISK-0.14.1.apk
-          aapt dump badging DISK-0.14.1.apk | head -8
-          sha256sum DISK-0.14.1.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.15.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.15.0.apk
+          aapt dump badging DISK-0.15.0.apk | head -8
+          sha256sum DISK-0.15.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.14.1.apk
+            DISK-0.15.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -107,6 +107,14 @@ jobs:
           "$ff" -f lavfi -i 'aevalsrc=0.35*sin(2*PI*400*t)|0:s=48000:d=60' -ac 2 -ar 48000 -metadata artist=Hindia -metadata title=AlphaALAC -c:a alac AlphaALAC.m4a
           "$ff" -f lavfi -i 'aevalsrc=0|0.35*sin(2*PI*500*t):s=96000:d=60' -ac 2 -ar 96000 -sample_fmt s32 -metadata artist=Radiohead -metadata title=BetaFLAC -c:a flac BetaFLAC.flac
           "$ff" -f lavfi -i sine=frequency=880:duration=30 -metadata title=Gamma -c:a flac Gamma.flac
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          im=Image.new('RGB',(500,500),'#1665cb')
+          ImageDraw.Draw(im).rectangle((250,0,500,500),fill='#f04023')
+          im.save('art.jpg')
+          PY
+          "$ff" -i AlphaALAC.m4a -i art.jpg -map 0:a -map 1:v -c copy -disposition:v attached_pic -metadata album=Orbit covered.m4a
+          mv covered.m4a AlphaALAC.m4a
           cat > check.py <<'EOF'
           from PIL import Image
           import sys
@@ -122,7 +130,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.14.1.apk
+          adb install -g DISK-0.15.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -418,6 +426,51 @@ jobs:
           a,b=[Image.open(name+'.png').convert('RGB').crop(box) for name in ('SavedLCD','Reset')]
           assert max(ImageStat.Stat(ImageChops.difference(a,b)).mean)<5
           PY
+          adb shell am force-stop id.deku.disk
+          adb shell am start -W -n id.deku.disk/.Main
+          sleep 4
+          adb shell input tap $(python gear.py)
+          python - <<'PY'
+          import subprocess as sp,time,re,xml.etree.ElementTree as ET,math,statistics
+          from PIL import Image
+          def tap(pattern):
+              time.sleep(1)
+              sp.check_call(['adb','shell','uiautomator','dump','/sdcard/disc.xml'])
+              root=ET.fromstring(sp.check_output(['adb','exec-out','cat','/sdcard/disc.xml']))
+              for node in root.iter('node'):
+                  if re.search(pattern,node.get('text',''),re.I):
+                      a,b,c,d=map(int,re.findall('[0-9]+',node.get('bounds')))
+                      sp.check_call(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)])
+                      return
+              raise AssertionError([n.get('text') for n in root.iter('node')])
+          from PIL import ImageChops,ImageStat
+          def shot(name):
+              time.sleep(1)
+              with open(name+'.png','wb') as out: sp.check_call(['adb','exec-out','screencap','-p'],stdout=out)
+              return Image.open(name+'.png').convert('RGB')
+          tap('Tema pemutar')
+          tap('Swiss Audio Light')
+          light=shot('SwissLight')
+          assert light.getpixel((30,20))[0]>230
+          sp.check_call(['adb','shell','input','tap','540','1641'])
+          time.sleep(2)
+          first=shot('CoverA')
+          second=shot('CoverB')
+          region=(90,880,490,1270)
+          assert max(ImageStat.Stat(ImageChops.difference(first,second).crop(region)).mean)>3
+          assert sum(1 for r,g,b in first.crop(region).getdata() if abs(r-b)>90)>30000
+          sp.check_call(['adb','shell','input','tap','990','80'])
+          tap('Tema pemutar')
+          tap('Swiss Audio Dark')
+          dark=shot('SwissDark')
+          assert dark.getpixel((30,20))[0]<30
+          PY
+          adb shell dumpsys media_session | grep -E 'state=(3|PLAYING)'
+          adb shell am force-stop id.deku.disk
+          adb shell am start -W -n id.deku.disk/.Main
+          sleep 3
+          adb exec-out screencap -p > SwissSaved.png
+          python -c "from PIL import Image; assert Image.open('SwissSaved.png').getpixel((30,20))[0]<30"
           adb uninstall id.deku.disk
           adb install -g Gallery.apk
           for page in 0 1 2; do
@@ -466,4 +519,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.14.1 || gh release create v0.14.1 DISK-0.14.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.14.1 · Graphite' --notes 'Bingkai LCD dan tombol setelan bulat memakai material graphite dan bevel yang sama dengan rocker. Posisi, warna dan ukuran kustom tetap didukung. Opsi B untuk potret. Pengaturan > Edit tampilan untuk menggeser dan mengubah ukuran CD, LCD, playback dan setelan. Simpan terpisah per orientasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.15.0 || gh release create v0.15.0 DISK-0.15.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.15.0 · Swiss Audio' --notes 'Pengaturan > Tema pemutar: Graphite, Swiss Audio Light dan Swiss Audio Dark. CD berputar dengan sampul lagu atau permukaan silver. Ketuk judul untuk membuka koleksi, ketuk dua kali CD untuk favorit. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

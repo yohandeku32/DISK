@@ -35,7 +35,7 @@ public class Main extends Activity{
     while(c!=null&&c.moveToNext())list.add(new Song(ContentUris.withAppendedId(base,c.getLong(0)),c.getString(1),c.getString(2)));
    }catch(Exception ignored){}
    runOnUiThread(()->{if(isDestroyed())return;
-    if(live==null){songs=list;index=0;shown=-1;cover=null;}
+    if(live==null){songs=list;index=0;resetOrder();shown=-1;cover=null;}
     status="Belum ada musik · Ketuk untuk pindai";panel.invalidate();
    });
   }).start();
@@ -379,6 +379,7 @@ public class Main extends Activity{
    LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
    int pad=(int)(22*getResources().getDisplayMetrics().density);
    body.setPadding(pad,pad/2,pad,pad/2);
+   if(theme==0){
    Button choice=new Button(Main.this);choice.setText(modes[mode]);body.addView(choice);
    choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,mode,(dlg,n)->{
     bag.clear();mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
@@ -390,6 +391,7 @@ public class Main extends Activity{
     check.setChecked(prefs.getBoolean(key,!key.equals("discTitle")));
     check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;invalidate();});
     body.addView(check);
+   }
    }
    TextView rate=new TextView(Main.this);body.addView(rate);
    SeekBar bar=new SeekBar(Main.this);bar.setMax(50);bar.setMin(5);
@@ -406,19 +408,30 @@ public class Main extends Activity{
    new AlertDialog.Builder(Main.this).setTitle("Piringan CD").setView(scroll).setPositiveButton("Selesai",null).show();
   }
   int backdrop=prefs.getInt("backdrop",Color.BLACK);
+  int theme=prefs.getInt("playerTheme",0);
+  final Swiss swiss=new Swiss(Main.this,this);
+  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark"};
+  void chooseTheme(){
+   new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme,(dialog,n)->{
+    theme=n; prefs.edit().putInt("playerTheme",n).apply();
+    last=SystemClock.uptimeMillis(); invalidate(); dialog.dismiss();
+   }).show();
+  }
   void settings(){
-   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Info DISK"};
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
+   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Rotasi CD","Tema pemutar • "+themes[theme],"Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else if(i==4)new BackgroundPicker(Main.this,backdrop,
+    else if(i==7||theme!=0&&i==4)chooseTheme();
+    else if(theme==0&&i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else if(i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
+    else if(theme==0&&i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(i==6)layout.start();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.14.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.15.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -528,6 +541,10 @@ public class Main extends Activity{
   protected void onDraw(Canvas c){
    c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
+   if(theme!=0){
+    swiss.draw(c,theme==2,songs.isEmpty()?null:songs.get(index),status);
+    return;
+   }
    layout.viewport(getWidth(),getHeight(),scale);
    layout.begin(c);
    Song s=songs.isEmpty()?null:songs.get(index);
@@ -586,6 +603,7 @@ public class Main extends Activity{
   });
   public boolean onTouchEvent(MotionEvent e){
    
+   if(theme!=0)return swiss.touch(e);
    if(layout.editing)return layout.handle(e);
    int action=e.getActionMasked();
    if(action==MotionEvent.ACTION_DOWN)activePart=layout.target(e);
@@ -606,7 +624,7 @@ public class Main extends Activity{
     if(action==MotionEvent.ACTION_UP){
      released=pressed;releaseAt=SystemClock.uptimeMillis()+65;pressed=startKey=-1;
      if(released==3)settings();
-     else if(released>=0&&!songs.isEmpty())command(k==0?Math.floorMod(index-1,songs.size()):k==2?(index+1)%songs.size():-1);
+     else if(released>=0&&!songs.isEmpty())command(k==0?previousIndex():k==2?nextIndex():-1);
     }
     invalidate();return true;
    }
