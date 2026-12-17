@@ -16,11 +16,16 @@ final class BackgroundPicker {
     private final int original;
     private int selected;
     private boolean saved;
+    private final boolean lcd;
 
     BackgroundPicker(Activity activity,int color,IntConsumer preview,IntConsumer save){
+        this(activity,color,preview,save,false);
+    }
+    BackgroundPicker(Activity activity,int color,IntConsumer preview,IntConsumer save,boolean lcd){
+        this.lcd=lcd;
         this.preview=preview;
         original=selected=color;
-        Color.colorToHSV(color,hsv);
+        Color.colorToHSV(color==0?0xffcccccc:color,hsv);
         int dp=Math.round(activity.getResources().getDisplayMetrics().density*20);
         LinearLayout box=new LinearLayout(activity);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -59,7 +64,7 @@ final class BackgroundPicker {
         }
         ScrollView scroll=new ScrollView(activity);
         scroll.addView(box);
-        AlertDialog dlg=new AlertDialog.Builder(activity).setTitle("Warna latar")
+        AlertDialog dlg=new AlertDialog.Builder(activity).setTitle(lcd?"Warna LCD":"Warna latar")
             .setView(scroll).setNegativeButton("Batal",null)
             .setNeutralButton("Reset",null)
             .setPositiveButton("Simpan",(d,i)->{saved=true;save.accept(selected);}).create();
@@ -67,17 +72,18 @@ final class BackgroundPicker {
         dlg.show();
         dlg.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-            selected=Color.BLACK;
-            Color.colorToHSV(selected,hsv);
+            selected=lcd?0:Color.BLACK;
+            Color.colorToHSV(selected==0?0xffcccccc:selected,hsv);
             refresh();
         });
         refresh();
     }
 
     private void refresh(){
-        sample.setBackgroundColor(selected);
-        sample.setTextColor(Color.luminance(selected)>.18f?Color.BLACK:Color.WHITE);
-        sample.setText(String.format(Locale.ROOT,"#%06X",selected&0xffffff));
+        int shown=selected==0?0xffc7caca:selected;
+        sample.setBackgroundColor(shown);
+        sample.setTextColor(Color.luminance(shown)>=.19f?Color.BLACK:Color.WHITE);
+        sample.setText(selected==0?"LCD • Otomatis":String.format(Locale.ROOT,"#%06X",selected&0xffffff));
         int hue=Color.HSVToColor(new float[]{hsv[0],1,1});
         int vivid=Color.HSVToColor(new float[]{hsv[0],hsv[1],1});
         int[][] scales={{Color.RED,Color.YELLOW,Color.GREEN,Color.CYAN,Color.BLUE,Color.MAGENTA,Color.RED},

@@ -74,11 +74,8 @@ final class Labels {
             c.restore();return;
         }
         c.save();c.translate(x,y);c.rotate(-3);
-        fit(c,artist,letters,0,-h*.09f,w*.96f,h*.78f);
-        pen.setTextSize(100);
-        float r=Math.min(w*.32f,pen.measureText(artist)*h/370);
-        Path line=new Path();line.moveTo(-r,h*.41f);line.quadTo(0,h*.25f,r,h*.37f);
-        line.quadTo(0,h*.34f,-r,h*.46f);c.drawPath(line,pen);c.restore();
+        fit(c,artist,letters,0,0,w*.96f,h*.81f);
+        c.restore();
     }
     void draw(Canvas c,int i,String artist,String title,boolean writing,boolean numbers){
         if(note<0)next();

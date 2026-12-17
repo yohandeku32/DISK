@@ -133,7 +133,10 @@ public class Main extends Activity{
    Path eject=new Path();eject.moveTo(-6,130);eject.lineTo(0,124);eject.lineTo(6,130);p.setColor(white);c.drawPath(eject,p);box(c,-6,132,12,1.5f,.5f,white);
   }
   final RectF bounds=new RectF(-160,-160,160,160);
-  final int ink=0xff101111;
+  static final float PANEL_SCALE=.93f;
+  int ink=0xff101111;
+  int glassColor=prefs.getInt("glassColor",0),oldGlass=-1;
+  void previewGlass(int color){glassColor=color;invalidate();}
   final float[] centers={97,180,263};
   Bitmap display;
   String oldTitle,oldArtist;
@@ -199,7 +202,7 @@ public class Main extends Activity{
    String title=song==null?status:song.title,artist=song==null?"DISK / ONYX":song.artist;
    if(artist==null)artist="";
    if(title==null)title="DISK";
-   if(display==null||!title.equals(oldTitle)||!artist.equals(oldArtist)||oldTime!=t/1000||oldDuration!=d||oldPlay!=on){
+   if(display==null||oldGlass!=glassColor||!title.equals(oldTitle)||!artist.equals(oldArtist)||oldTime!=t/1000||oldDuration!=d||oldPlay!=on){
     if(display==null)display=Bitmap.createBitmap(1080,360,Bitmap.Config.ARGB_8888);
     display.eraseColor(0);Canvas c=new Canvas(display);c.scale(4,4);c.translate(-45,-414);
     // Panel coordinates start at 414.
@@ -208,6 +211,17 @@ public class Main extends Activity{
     box(c,55,419,250,78,10,0xff101011);
     c.save();
     Path glass=new Path();glass.addRoundRect(new RectF(56,420,304,496),9,9,Path.Direction.CW);c.clipPath(glass);
+    oldGlass=glassColor;
+    ink=glassColor!=0&&Color.luminance(glassColor)<.19f?Color.WHITE:0xff101111;
+    if(glassColor!=0){
+     c.drawColor(glassColor);
+     shade(420,496,0x46000000,0x03ffffff,0x00000000,0x40000000);
+     c.drawPaint(p);finishPaint();
+     if(on){
+      p.setShader(new RadialGradient(180,454,136,0x18ffffff,0x00ffffff,Shader.TileMode.CLAMP));
+      c.drawPaint(p);finishPaint();
+     }
+    }else{
     shade(423,493,0xff64686a,0xffacb1b2,0xffc7caca,0xffa1a4a5,0xff737578);
     c.drawPaint(p);finishPaint();
     if(on){
@@ -217,6 +231,7 @@ public class Main extends Activity{
       p.setShader(new RadialGradient(x,460,52,0xbbe5f8ff,0x00e5f8ff,Shader.TileMode.CLAMP));
       c.drawPaint(p);finishPaint();
      }
+    }
     }
     p.setShader(new LinearGradient(60,423,300,423,new int[]{0x72000000,0,0,0x66000000},new float[]{0,.038f,.96f,1},Shader.TileMode.CLAMP));
     c.drawPaint(p);finishPaint();
@@ -231,7 +246,7 @@ public class Main extends Activity{
     digits(c,time(t),87);digits(c,time(d),244);
     for(int i=0;i<15;i++){
      box(c,145+i*6,500,5.3f,6,.4f,ink);
-     if(d<=0||i>=Math.round(15f*t/d))box(c,146+i*6,501,3.3f,4,0,0xffcbcbcb);
+     if(d<=0||i>=Math.round(15f*t/d))box(c,146+i*6,501,3.3f,4,0,glassColor==0?0xffcbcbcb:glassColor);
     }
     c.translate(0,24);
     p.setShader(new LinearGradient(83,423,275,493,new int[]{0x08ffffff,0x2effffff,0x0affffff,0,0x24ffffff,0},new float[]{0,.21f,.22f,.59f,.78f,1},Shader.TileMode.CLAMP));
@@ -284,6 +299,7 @@ public class Main extends Activity{
   void controls(Canvas c,boolean on){
    long now=SystemClock.uptimeMillis();
    float dt=Math.max(1,Math.min(32,now-lastDraw));lastDraw=now;
+   c.save();c.scale(PANEL_SCALE,PANEL_SCALE,180,KEYS_Y);
    if(bezel==null)bezel=makeBezel();
    p.setColor(white);c.drawBitmap(bezel,null,bezelBox,p);
    for(int i=0;i<3;i++){
@@ -304,6 +320,7 @@ public class Main extends Activity{
      p.setPathEffect(new CornerPathEffect(1.3f));p.setColor(ivory);c.drawPath(tri,p);p.setPathEffect(null);
     }c.restore();
    }
+   c.restore();
    boolean down=pressed==3||released==3&&now<releaseAt;
    c.save();c.translate(180,GEAR_Y);
    box(c,-38,-11,76,26,13,0xff111112);
@@ -376,7 +393,7 @@ public class Main extends Activity{
   }
   int backdrop=prefs.getInt("backdrop",Color.BLACK);
   void settings(){
-   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Info DISK"};
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
@@ -384,7 +401,9 @@ public class Main extends Activity{
     else if(i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
+     color->prefs.edit().putInt("glassColor",color).apply(),true);
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.13.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -526,7 +545,9 @@ public class Main extends Activity{
    if(wide)c.translate(320,-335);
 
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
+   c.save();c.scale(PANEL_SCALE,PANEL_SCALE,180,475);
    lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
+   c.restore();
    controls(c,on);
    if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
   }
@@ -572,7 +593,7 @@ public class Main extends Activity{
     invalidate();return true;
    }
    if(scrub>=0){
-    scrub=Math.max(0f,Math.min(1f,(x-145)/90));
+    scrub=Math.max(0f,Math.min(1f,((x-180)/PANEL_SCALE+35)/90));
     if(action==MotionEvent.ACTION_UP){
      if(live!=null&&live.ready)live.seek((int)(scrub*live.duration()));
      scrub=-1;

@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.12.2.txt']
+    paths: ['release-0.13.0.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.12.2.apk aligned.apk
-          apksigner verify --verbose DISK-0.12.2.apk
-          aapt dump badging DISK-0.12.2.apk | head -8
-          sha256sum DISK-0.12.2.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.13.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.13.0.apk
+          aapt dump badging DISK-0.13.0.apk | head -8
+          sha256sum DISK-0.13.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.12.2.apk
+            DISK-0.13.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -122,7 +122,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.12.2.apk
+          adb install -g DISK-0.13.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -333,6 +333,35 @@ jobs:
               levels.append(inner)
           assert levels[0]>levels[1]+50
           PY
+          adb shell input tap $(python gear.py)
+          sleep 1
+          adb shell uiautomator dump /sdcard/tint.xml
+          adb pull /sdcard/tint.xml ui.xml
+          read x y z < <(python locate.py 'Warna LCD')
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb shell uiautomator dump /sdcard/tint.xml
+          adb pull /sdcard/tint.xml ui.xml
+          read x y z < <(python locate.py android.widget.SeekBar)
+          adb shell input swipe "$x" "$y" "$((x-(z-x)*4/5))" "$y" 350
+          sleep 1
+          read x y z < <(python locate.py Simpan || python locate.py SIMPAN)
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb exec-out screencap -p > Amber.png
+          adb shell am force-stop id.deku.disk
+          adb shell am start -W -n id.deku.disk/.Main
+          sleep 3
+          adb exec-out screencap -p > SavedLCD.png
+          python - <<'PY'
+          from PIL import Image,ImageStat
+          for name in ['Amber','SavedLCD']:
+              im=Image.open(name+'.png').convert('RGB')
+              assert im.getpixel((45,140))==Image.open('Restored.png').convert('RGB').getpixel((45,140))
+              r,g,b=ImageStat.Stat(im.crop((260,1230,525,1360))).mean
+              print(name,r,g,b)
+              assert r-b>50
+          PY
           adb uninstall id.deku.disk
           adb install -g Gallery.apk
           for page in 0 1 2; do
@@ -381,4 +410,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.12.2 || gh release create v0.12.2 DISK-0.12.2.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.12.2 · Mixtape Collection' --notes 'Nama artis dan judul di CD memakai huruf kapital. Pilih Judul lagu di CD untuk mengganti artis. Proporsi tulisan spidol bagian bawah dipertahankan, dengan ruang lebih luas untuk dua baris. 18 desain CD, 12 catatan spidol acak, nama artis pertama dan ornamen khas. Judul lagu tetap di LCD. Pengaturan > Piringan CD dan rotasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.13.0 || gh release create v0.13.0 DISK-0.13.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.13.0 · LCD' --notes 'Warna LCD terpisah dari warna latar, kontrol 7% lebih kecil dan nama artis tanpa garis bawah. Nama artis dan judul di CD memakai huruf kapital. Pilih Judul lagu di CD untuk mengganti artis. Proporsi tulisan spidol bagian bawah dipertahankan, dengan ruang lebih luas untuk dua baris. 18 desain CD, 12 catatan spidol acak, nama artis pertama dan ornamen khas. Judul lagu tetap di LCD. Pengaturan > Piringan CD dan rotasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
