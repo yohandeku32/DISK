@@ -120,19 +120,111 @@ public class Main extends Activity{
    Path eject=new Path();eject.moveTo(-6,130);eject.lineTo(0,124);eject.lineTo(6,130);p.setColor(white);c.drawPath(eject,p);box(c,-6,132,12,1.5f,.5f,white);
   }
   final RectF bounds=new RectF(-160,-160,160,160);
+  final int ink=0xff101111;
+  final int[] masks={63,6,91,79,102,109,125,7,127,111};
+  final float[] centers={88,180,272};
+  Bitmap display;
+  String oldTitle,oldArtist;
+  int oldTime=-1,oldDuration;
+  boolean oldPlay;
+  float scrub=-1;
+  long releaseAt;
+  int released=-1;
+  void digits(Canvas c,String text,float x){
+   c.save();c.translate(x,496);c.skew(-.1f,0);
+   c.scale(46f/(text.length()*11-6),1);
+   for(char ch:text.toCharArray()){
+    if(ch==':'){circle(c,2,5,1,ink);circle(c,2,10,1,ink);c.translate(5,0);continue;}
+    int bits=masks[ch-'0'];
+    for(int k=0;k<7;k++){
+     int color=(bits&(1<<k))!=0?ink:0x09000000;
+     if(k%3==0)box(c,1,k==0?0:k==3?13:6.5f,6,1.5f,.6f,color);
+     else box(c,k<3?7:0,k==1||k==5?1:7.7f,1.55f,5.8f,.6f,color);
+    }c.translate(11,0);
+   }c.restore();
+  }
+  Bitmap[] lettering=new Bitmap[2];
+  String[] lines=new String[2];
+  void matrixLine(Canvas c,String text,float y,float size){
+   int slot=y==426?0:1;
+   if(text.equals(lines[slot])){p.setColor(white);c.drawBitmap(lettering[slot],null,new RectF(71,y-1,291,y+26),p);return;}
+   lines[slot]=text;
+   Canvas dest=c;
+   lettering[slot]=Bitmap.createBitmap(880,108,Bitmap.Config.ARGB_8888);
+   c=new Canvas(lettering[slot]);c.scale(4,4);c.translate(-71,1-y);
+   Paint font=new Paint(7);font.setTextSize(16);font.setFakeBoldText(true);
+   float step=size/16;
+   int limit=(int)(218/step);
+   if(font.measureText(text)>limit){
+    int n=font.breakText(text,true,limit-font.measureText("…"),null);
+    text=text.substring(0,n)+"…";
+   }
+   Bitmap mask=Bitmap.createBitmap(limit,22,Bitmap.Config.ARGB_8888);
+   new Canvas(mask).drawText(text,0,16,font);
+   for(int i=0;i<limit;i++)for(int j=0;j<22;j++)
+    if(Color.alpha(mask.getPixel(i,j))>90)circle(c,72+i*step,y+j*step,step*.445f,ink);
+   p.setColor(white);dest.drawBitmap(lettering[slot],null,new RectF(71,y-1,291,y+26),p);
+  }
+  void lcd(Canvas canvas,Song song,boolean on,int t,int d){
+   String title=song==null?status:song.title,artist=song==null?"DISK / ONYX":song.artist;
+   if(artist==null)artist="";
+   if(title==null)title="DISK";
+   if(display==null||!title.equals(oldTitle)||!artist.equals(oldArtist)||oldTime!=t/1000||oldDuration!=d||oldPlay!=on){
+    if(display==null)display=Bitmap.createBitmap(1080,360,Bitmap.Config.ARGB_8888);
+    display.eraseColor(0);Canvas c=new Canvas(display);c.scale(4,4);c.translate(-45,-414);
+    // Panel coordinates start at 414.
+    shade(414,501,0xffddddde,0xff424244,0xff141416,0xff454546,0xff101011);
+    box(c,50,414,260,88,13,white);finishPaint();
+    box(c,58,421,244,74,10,0xff101011);
+    shade(423,493,0xff898989,0xffcccccd,0xffe2e2e2,0xffc2c2c3,0xff969697);
+    box(c,60,423,240,70,9,white);finishPaint();
+    matrixLine(c,title,426,Math.max(15,Math.min(19,409f/Math.max(1,title.length()))));
+    matrixLine(c,artist,448,14);
+    c.translate(0,-24);
+    if(on){Path a=new Path();a.moveTo(71,498);a.lineTo(79,503);a.lineTo(71,508);p.setColor(ink);c.drawPath(a,p);}
+    else{box(c,71,498,2.5f,10,0,ink);box(c,76,498,2.5f,10,0,ink);}
+    digits(c,time(t),87);digits(c,time(d),244);
+    for(int i=0;i<15;i++){
+     box(c,145+i*6,500,5.3f,6,.4f,ink);
+     if(d<=0||i>=Math.round(15f*t/d))box(c,146+i*6,501,3.3f,4,0,0xffcbcbcb);
+    }
+    oldTitle=title;oldArtist=artist;oldTime=t/1000;oldDuration=d;oldPlay=on;
+   }
+   p.setColor(white);canvas.drawBitmap(display,null,new RectF(45,430,315,520),p);
+  }
+  Bitmap[] caps=new Bitmap[3];
+  Bitmap cap(int i){
+   if(caps[i]!=null)return caps[i];
+   Bitmap b=Bitmap.createBitmap(400,260,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(b);c.scale(4,4);c.translate(50,32);
+   float w=i==1?45:38,h=i==1?26:24;
+   shade(-h,h,0xffffffff,0xff676769,0xff303031,0xff141415);
+   box(c,-w,-h,2*w,2*h,10,white);finishPaint();
+   if(i==1)p.setShader(new SweepGradient(0,0,new int[]{0xffdedede,0xff98989a,0xfff4f4f5,0xffb2b2b4,0xffeeeeef,0xffa4a4a5,0xffededee,0xffa7a7a9,0xffdedede},null));
+   else shade(-h,h,0xff555557,0xff252527,0xff38383a,0xff18181a);
+   box(c,1-w,1.5f-h,2*w-2,2*h-3,9,white);finishPaint();
+   Random rng=new Random(3);
+   for(int row=-80;row<=80;row++)box(c,2-w,row*.24f,2*w-4,.2f,0,rng.nextBoolean()?0x0cffffff:0x0c000000);
+   return caps[i]=b;
+  }
   void controls(Canvas c,boolean on){
+   long now=SystemClock.uptimeMillis();
    for(int i=0;i<3;i++){
-    c.save();c.translate(72+i*108,587);
-    if(pressed==i)c.scale(.94f,.94f);
-    if(i==1)shade(-34,34,0xff9345ff,0xff7822fa);
-    else shade(-34,34,0xff242426,0xff1a1a1c);
-    box(c,-49,-33,98,66,15,white);finishPaint();
-    if(i==1&&on){box(c,-9,-10,6,20,1.6f,white);box(c,3,-10,6,20,1.6f,white);}
+    boolean down=pressed==i||released==i&&now<releaseAt;
+    c.save();c.translate(centers[i],573);
+    float w=i==1?46:39;
+    box(c,-w,-24,2*w,55,11,0xff151516);
+    if(down){c.translate(0,3);c.scale(.96f,.96f);postInvalidateOnAnimation();}
+    p.setColor(white);c.drawBitmap(cap(i),null,new RectF(-50,-32,50,33),p);
+    if(i==1){
+     box(c,-9,18,18,4,2,purple);box(c,-8,19,16,2,1,on?white:0xffdacaff);
+    }
+    if(i==1&&on){box(c,-7,-9,5,18,1,ink);box(c,2,-9,5,18,1,ink);}
     else{
      if(i==0)c.scale(-1,1);
-     if(i!=1)box(c,6,-8,3,16,1.2f,white);
-     Path tri=new Path();tri.moveTo(i==1?-7:-9,i==1?-11:-8);tri.lineTo(i==1?11:6,0);tri.lineTo(i==1?-7:-9,i==1?11:8);tri.close();
-     p.setPathEffect(new CornerPathEffect(2));p.setColor(white);c.drawPath(tri,p);p.setPathEffect(null);
+     if(i!=1)box(c,5,-7,3,14,1,white);
+     Path tri=new Path();tri.moveTo(-7,i==1?-10:-7);tri.lineTo(i==1?9:5,0);tri.lineTo(-7,i==1?9:7);tri.close();
+     p.setPathEffect(new CornerPathEffect(1.6f));p.setColor(i==1?ink:white);c.drawPath(tri,p);p.setPathEffect(null);
     }c.restore();
    }
    for(int j=0;j<3;j++){
@@ -177,7 +269,7 @@ public class Main extends Activity{
      r.lineTo(131,135);p.setColor(0xff547598-i*0x0e1014);c.drawPath(r,p);
     }
    }
-   compactDisc(c);
+   c.save();c.translate(0,46);compactDisc(c);c.restore();
    circle(c,0,0,40,0x990d101a);
    rim(c,39,0xff939499,0xfffdfdff,0xff727480,0xffebebef,0xffa1a2a7,0xfffafafc,0xff939499);
    circle(c,0,0,37,0x60ffffff);
@@ -204,36 +296,62 @@ public class Main extends Activity{
    if(printed==null||printedSong!=s||source!=cover)printDisc(s);
    p.setColor(white);c.drawBitmap(printed,null,face,p);
    c.restore();p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
-   p.setFakeBoldText(true);label(c,s==null?status:s.title,24,448,s==null?15:22,white,266);p.setFakeBoldText(false);
-   label(c,s==null?"DISK  /  ONYX":s.artist,24,473,16,gray,270);
-   boolean liked=s!=null&&prefs.getBoolean(s.uri.toString(),false);
-   label(c,liked?"♥":"♡",304,459,29,liked?purple:white,45);
    int d=live!=null&&live.ready?live.mp.getDuration():0,t=d>0?live.mp.getCurrentPosition():0;
-   label(c,time(t),24,517,12,white,50);label(c,time(d),300,517,12,white,50);
-   box(c,74,510,212,4,2,0xff303034);float w=d>0?212f*t/d:0;box(c,74,510,w,4,2,purple);circle(c,74+w,512,7,purple);
+   lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
    controls(c,on);
    if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
   }
+  int key(float x,float y){
+   if(y>=543&&y<=604)for(int i=0;i<3;i++)if(Math.abs(x-centers[i])<=(i==1?46:39))return i;
+   return -1;
+  }
+  int startKey=-1;
+  final GestureDetector discTaps=new GestureDetector(Main.this,new GestureDetector.SimpleOnGestureListener(){
+   public boolean onDown(MotionEvent e){return true;}
+   public boolean onSingleTapConfirmed(MotionEvent e){if(!songs.isEmpty())command(-1);return true;}
+   public boolean onDoubleTap(MotionEvent e){
+    if(songs.isEmpty())return true;
+    String k=songs.get(index).uri.toString();boolean like=!prefs.getBoolean(k,false);
+    prefs.edit().putBoolean(k,like).apply();
+    Toast.makeText(Main.this,like?"Ditambahkan ke favorit":"Dihapus dari favorit",0).show();
+    return true;
+   }
+  });
   public boolean onTouchEvent(MotionEvent e){
    
    float x=(e.getX()-getWidth()/2f)/scale+180,y=(e.getY()-top)/scale;
    int action=e.getActionMasked();
-   if(action==MotionEvent.ACTION_DOWN){pressed=y>=550&&y<=625&&x>=20&&x<=340?Math.min(2,(int)((x-18)/108)):-1;invalidate();return true;}
-   if(action==MotionEvent.ACTION_CANCEL){pressed=-1;invalidate();return true;}
+   int k=key(x,y);
+   if(action==MotionEvent.ACTION_CANCEL){pressed=startKey=-1;scrub=-1;invalidate();return true;}
+   if(action==MotionEvent.ACTION_DOWN){
+    startKey=pressed=k;released=-1;
+    if(k>=0)performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+    if(y>=483&&y<=521&&x>=60&&x<=300&&live!=null&&live.ready)scrub=0;
+   }
+   if(startKey>=0){
+    pressed=k==startKey?k:-1;
+    if(action==MotionEvent.ACTION_UP){
+     released=pressed;releaseAt=SystemClock.uptimeMillis()+65;pressed=startKey=-1;
+     if(released>=0&&!songs.isEmpty())command(k==0?Math.floorMod(index-1,songs.size()):k==2?(index+1)%songs.size():-1);
+    }
+    invalidate();return true;
+   }
+   if(scrub>=0){
+    scrub=Math.max(0f,Math.min(1f,(x-145)/90));
+    if(action==MotionEvent.ACTION_UP){
+     if(live!=null&&live.ready)live.seek((int)(scrub*live.mp.getDuration()));
+     scrub=-1;
+    }
+    invalidate();return true;
+   }
+   if(y>=72&&y<=355&&!songs.isEmpty()){discTaps.onTouchEvent(e);return true;}
    if(action!=MotionEvent.ACTION_UP)return true;
-   int was=pressed;pressed=-1;invalidate();
-   if(y>=540&&y<=636&&(was<0||was!=(int)((x-18)/108)))return true;
    if(songs.isEmpty()){scan();return true;}
    if(y<72&&x>255)new AlertDialog.Builder(Main.this).setItems(new String[]{"Pindai ulang dan hentikan musik","Info DISK"},(a,i)->{
     if(i==0){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else Toast.makeText(Main.this,"DISK · Onyx 0.4.0",0).show();}).show();
+    else Toast.makeText(Main.this,"DISK · Onyx 0.5.0",0).show();}).show();
    else if(y<72||y>355&&y<417||y>636)library(y>636&&x<180);
-   else if(y<417)command(-1);
-   else if(y<490){
-    if(x>280){String k=songs.get(index).uri.toString();prefs.edit().putBoolean(k,!prefs.getBoolean(k,false)).apply();}
-    else library(false);
-   }else if(y<540){if(live!=null&&live.ready)live.seek((int)(Math.max(0f,Math.min(1f,(x-74)/212))*live.mp.getDuration()));}
-   else command(x<125?Math.floorMod(index-1,songs.size()):x>235?(index+1)%songs.size():-1);
+   else if(y>=430&&y<483)library(false);
    invalidate();return true;
   }
  }
