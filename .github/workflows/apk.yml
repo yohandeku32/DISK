@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.15.1.txt']
+    paths: ['release-0.16.0.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.15.1.apk aligned.apk
-          apksigner verify --verbose DISK-0.15.1.apk
-          aapt dump badging DISK-0.15.1.apk | head -8
-          sha256sum DISK-0.15.1.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.16.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.16.0.apk
+          aapt dump badging DISK-0.16.0.apk | head -8
+          sha256sum DISK-0.16.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.15.1.apk
+            DISK-0.16.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -130,7 +130,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.15.1.apk
+          adb install -g DISK-0.16.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -538,4 +538,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.15.1 || gh release create v0.15.1 DISK-0.15.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.15.1 · Swiss Audio' --notes 'Pengaturan > Tema pemutar: Graphite, Swiss Audio Light dan Swiss Audio Dark. Piringan CD dan rotasi: 18 gaya A–R, acak tanpa pengulangan dalam satu putaran, atau Artwork album. Pilihan Swiss terpisah dari Graphite. Header Swiss disederhanakan. Ketuk judul untuk membuka koleksi, ketuk dua kali CD untuk favorit. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.16.0 || gh release create v0.16.0 DISK-0.16.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.16.0 · Spektrum audio' --notes 'Swiss Light dan Dark: Pengaturan > Spektrum audio > A Linear, B Retro Digital, C Fluid (bawaan), Off. Izinkan mikrofon untuk Visualizer keluaran audio perangkat. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

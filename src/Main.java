@@ -15,6 +15,17 @@ public class Main extends Activity{
  String permission=Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_AUDIO":"android.permission.READ_EXTERNAL_STORAGE";
  String status="Membaca koleksi…";
  Panel panel;
+ boolean visible,allowed;
+ final String record="android.permission.RECORD_AUDIO";
+ protected void onResume(){
+  super.onResume();visible=true;allowed=checkSelfPermission(record)==0;
+  panel.invalidate();
+ }
+ protected void onPause(){
+  visible=false;panel.swiss.spectrum.stop();super.onPause();
+ }
+ protected void onDestroy(){panel.swiss.spectrum.destroy();super.onDestroy();}
+
  SharedPreferences prefs;
  int shown=-1;
  Bitmap cover;
@@ -41,6 +52,7 @@ public class Main extends Activity{
   }).start();
  }
  public void onRequestPermissionsResult(int n,String[] p,int[] r){
+  if(n==42){allowed=checkSelfPermission(record)==0;panel.invalidate();return;}
   if(checkSelfPermission(permission)==0)scan();else{status="Ketuk untuk izinkan akses musik";panel.invalidate();}
  }
  void command(int n){startForegroundService(new Intent(this,Player.class).putExtra("song",n));}
@@ -418,11 +430,27 @@ public class Main extends Activity{
    new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme,(dialog,n)->{
     theme=n; prefs.edit().putInt("playerTheme",n).apply();
     last=SystemClock.uptimeMillis(); invalidate(); dialog.dismiss();
+    if(n==0)swiss.spectrum.stop();else askSpectrum();
+   }).show();
+  }
+  void askSpectrum(){
+   if(swiss.spectrum.mode!=3&&!allowed)
+    new AlertDialog.Builder(Main.this).setTitle("Spektrum audio")
+     .setMessage("Android memerlukan izin mikrofon untuk membaca spektrum keluaran perangkat, termasuk suara aplikasi lain. DISK tidak menyimpan audio.")
+     .setPositiveButton("Lanjut",(d,i)->requestPermissions(new String[]{record},42))
+     .setNegativeButton("Nanti",null).show();
+  }
+  final String[] styles={"A — Linear","B — Retro Digital","C — Fluid","Off"};
+  void spectrumMenu(){
+   Spectrum spec=swiss.spectrum;
+   new AlertDialog.Builder(Main.this).setTitle("Spektrum audio").setSingleChoiceItems(styles,spec.mode,(d,n)->{
+    spec.mode=n;spec.retry();prefs.edit().putInt("spectrum",n).apply();
+    d.dismiss();if(n==3)spec.stop();else askSpectrum();invalidate();
    }).show();
   }
   void settings(){
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
-   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Info DISK"};
+   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
@@ -433,8 +461,9 @@ public class Main extends Activity{
      color->prefs.edit().putInt("backdrop",color).apply());
     else if(theme==0&&i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
-    else if(i==6)layout.start();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.15.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(theme!=0&&i==5)spectrumMenu();
+    else if(theme==0&&i==6)layout.start();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.16.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;

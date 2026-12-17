@@ -14,6 +14,7 @@ import java.util.concurrent.*;
 import static id.deku.disk.Player.*;
 
 final class Swiss {
+ final Spectrum spectrum;
  private final Main host;
  private final Main.Panel view;
  private final TextPaint pen=new TextPaint(7);
@@ -32,7 +33,7 @@ final class Swiss {
  private static final ThreadPoolExecutor reader=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,
     new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
  static {reader.allowCoreThreadTimeOut(true);}
- Swiss(Main host,Main.Panel view){this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
+ Swiss(Main host,Main.Panel view){spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
   String album="",format="—",channels="—",rate="—",depth="—";
@@ -246,7 +247,10 @@ final class Swiss {
   int hash=song==null?0:song.uri.hashCode();
   for(int x=243;x<341;){int width=1+((hash>>>((x%29)))&3);line(x,61,x,81,width,fg);x+=width+1+(x%2);}
   line(0,94,360,94,.65f,rule);
-  title(song==null?"DISK":clean(song.title),bottom);
+  boolean show=spectrum.mode!=3&&host.allowed;
+  float height=Math.min(49,19+extra*.22f);
+  title(song==null?"DISK":clean(song.title),show?bottom-height-31:bottom);
+  boolean fading=spectrum.draw(c,on,bottom-74,height,fg,RED);
   text(song==null?status:clean(song.artist),18,bottom-43,song==null?15:24,regular,324);
   text(info.album,18,bottom-16,13,mono,324);
   if(landscape){line(360,0,360,380,.65f,rule);c.translate(360,0);}
@@ -276,7 +280,7 @@ final class Swiss {
   text("UP NEXT",47,170,13,mono,75);
   text(next,132,170,13,mono,210);
   c.restore();c=null;
-  if(on)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
+  if(on||fading)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
  }
  private String track="",next="",elapsed="",remaining="";
  private int second=-1,length=-1,number=-1,total=-1;
