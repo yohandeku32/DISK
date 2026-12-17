@@ -141,6 +141,53 @@ public class Main extends Activity{
    }
    Path arrow=new Path();arrow.moveTo(324,666);arrow.lineTo(332,671);arrow.lineTo(324,676);c.drawPath(arrow,p);
   }
+  Bitmap printed,source;
+  Song printedSong;
+  final RectF face=new RectF(-128,-128,128,128);
+  void ink(Canvas c,String name,float y,float size,float max,int color){
+   if(name==null)return;
+   p.setTextSize(size);p.setColor(color);
+   int count=p.breakText(name,true,max-size,null);
+   String line=count<name.length()?name.substring(0,count)+"…":name;
+   c.drawText(line,-p.measureText(line)/2,y,p);
+  }
+  void printDisc(Song song){
+   if(printed==null)printed=Bitmap.createBitmap(900,900,Bitmap.Config.ARGB_8888);
+   printed.eraseColor(0);printedSong=song;source=cover;
+   Canvas c=new Canvas(printed);c.translate(450,450);c.scale(900f/256,900f/256);
+   Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);c.clipPath(edge);
+   rim(c,129,0xffaaa9b4,0xffeeeeef,0xff93939f,0xffcacbd2,0xfff4f3f3,0xffaaa9b4,
+    0xffc3c7cd,0xffb9baca,0xff868798,0xffc7d7fe,0xffb4eded,0xfffff5c2,0xfff5c2dd,
+    0xffb2aeca,0xffc5c5cf,0xfff4f3f2,0xffdadbe2,0xffc1bafb,0xffbcf0ef,0xfff6f5cd,
+    0xffffc4de,0xffb8bad2,0xff999aa5,0xffd8d7dc,0xffaaa9b4);
+   circle(c,0,-64,9,0xffe03831);
+   c.save();
+   Path hills=new Path();hills.moveTo(-130,130);
+   for(int x=-130;x<=130;x++)hills.lineTo(x,(float)(-6+9*Math.sin(.04*x)+3*Math.sin(.13*x)+1.1*Math.sin(.52*x)));
+   hills.lineTo(130,130);hills.close();c.clipPath(hills);
+   if(cover!=null){
+    float f=Math.max(258f/cover.getWidth(),158f/cover.getHeight())*.5f;
+    float a=cover.getWidth()*f,b=cover.getHeight()*f;
+    c.drawBitmap(cover,null,new RectF(-a,51-b,a,51+b),p);
+   }else{
+    for(int i=0;i<6;i++){
+     Path r=new Path();r.moveTo(-131,135);
+     for(int x=-131;x<=131;x++)r.lineTo(x,(float)(i==0?-35:i*19-9+12*Math.sin(x*.035+i)+3*Math.sin(x*.14+i)));
+     r.lineTo(131,135);p.setColor(0xff547598-i*0x0e1014);c.drawPath(r,p);
+    }
+   }
+   shade(15,104,0x00041124,0xba000817);box(c,-130,-32,260,164,0,white);finishPaint();c.restore();
+   String artist=song==null||song.artist==null||"<unknown>".equals(song.artist)?"DISK":song.artist;
+   p.setLetterSpacing(.18f);ink(c,artist.toUpperCase(Locale.ROOT),-87,10,152,0xff14151a);
+   p.setLetterSpacing(.055f);ink(c,song==null?"Onyx":song.title,70,10,180,white);p.setLetterSpacing(0);
+   circle(c,0,0,40,0x990d101a);
+   rim(c,39,0xff939499,0xfffdfdff,0xff727480,0xffebebef,0xffa1a2a7,0xfffafafc,0xff939499);
+   circle(c,0,0,37,0x60ffffff);
+   Path matrix=new Path();matrix.addArc(new RectF(-32,-32,32,32),180,180);
+   p.setColor(0xff30313a);p.setTextSize(4.4f);
+   c.drawTextOnPath("DISK    •    ONYX    /    AUDIO    •    003",matrix,9,0,p);
+   circle(c,0,0,30,0xff575860);circle(c,0,0,29,0xffeeeef0);
+  }
   protected void onDraw(Canvas c){
    c.drawColor(Color.BLACK);scale=Math.min(getWidth()/360f,getHeight()/740f);top=(getHeight()-740*scale)/2;
    c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);
@@ -150,22 +197,17 @@ public class Main extends Activity{
    if(s!=null&&shown!=index){
     shown=index;cover=null;angle=0;
     new Thread(()->{try{Bitmap b=getContentResolver().loadThumbnail(s.uri,new Size(800,800),null);
-     post(()->{if(!songs.isEmpty()&&songs.get(index)==s){cover=b;invalidate();}});}catch(Exception ignored){}}).start();
+     Bitmap art=b.getConfig()==Bitmap.Config.HARDWARE?b.copy(Bitmap.Config.ARGB_8888,false):b;
+     post(()->{if(!songs.isEmpty()&&songs.get(index)==s){cover=art;invalidate();}});}catch(Exception ignored){}}).start();
    }
    boolean on=live!=null&&live.playing();
    long now=SystemClock.uptimeMillis();if(on)angle=(angle+Math.min(50,now-last)*.028f)%360;last=now;
    c.save();c.translate(180,248);
    if(shell==null)hardware();
    p.setColor(white);c.drawBitmap(shell,null,bounds,p);
-   c.save();c.rotate(angle);Path disc=new Path();disc.addCircle(0,0,128,Path.Direction.CW);c.clipPath(disc);
-   if(cover!=null){float f=128f/Math.min(cover.getWidth(),cover.getHeight()),a=cover.getWidth()*f,b=cover.getHeight()*f;c.drawBitmap(cover,null,new RectF(-a,-b,a,b),p);}
-   else{
-    p.setShader(new LinearGradient(0,-128,0,128,0xffede0ce,0xffb4a2c1,Shader.TileMode.CLAMP));circle(c,0,0,129,white);p.setShader(null);
-    circle(c,10,-68,16,0xffed503d);
-    for(int i=0;i<5;i++){Path ridge=new Path();ridge.moveTo(-130,140);
-     for(int x=-130;x<=130;x++)ridge.lineTo(x,(float)(i*23+12*Math.sin(x*.03+i)+4*Math.sin(x*.12+i)));
-     ridge.lineTo(130,140);p.setColor(0xff425e80-i*0x0b1014);c.drawPath(ridge,p);}
-   }
+   c.save();c.rotate(angle);
+   if(printed==null||printedSong!=s||source!=cover)printDisc(s);
+   p.setColor(white);c.drawBitmap(printed,null,face,p);
    c.restore();p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
    p.setFakeBoldText(true);label(c,s==null?status:s.title,24,448,s==null?15:22,white,266);p.setFakeBoldText(false);
    label(c,s==null?"DISK  /  ONYX":s.artist,24,473,16,gray,270);
@@ -189,7 +231,7 @@ public class Main extends Activity{
    if(songs.isEmpty()){scan();return true;}
    if(y<72&&x>255)new AlertDialog.Builder(Main.this).setItems(new String[]{"Pindai ulang dan hentikan musik","Info DISK"},(a,i)->{
     if(i==0){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else Toast.makeText(Main.this,"DISK · Onyx 0.2.0",0).show();}).show();
+    else Toast.makeText(Main.this,"DISK · Onyx 0.3.0",0).show();}).show();
    else if(y<72||y>355&&y<417||y>636)library(y>636&&x<180);
    else if(y<417)command(-1);
    else if(y<490){
