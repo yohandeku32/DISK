@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.3.0.txt']
+    paths: ['release-0.4.0.txt']
 permissions:
   contents: read
 jobs:
@@ -26,15 +26,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.3.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.3.0.apk
-          aapt dump badging DISK-0.3.0.apk | head -8
-          sha256sum DISK-0.3.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.4.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.4.0.apk
+          aapt dump badging DISK-0.4.0.apk | head -8
+          sha256sum DISK-0.4.0.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.3.0.apk
+            DISK-0.4.0.apk
             SHA256SUMS
   publish:
     needs: build
@@ -50,4 +50,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.3.0 || gh release create v0.3.0 DISK-0.3.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.3.0 · Printed Disc' --notes 'Printed Disc dengan refleksi perak, nama artis, judul dan artwork album. Kunci uji berbeda. Hapus versi lama sebelum instal. Favorit lokal akan terhapus.'
+          gh release view v0.4.0 || gh release create v0.4.0 DISK-0.4.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.4.0 · Full Cover' --notes 'Sampul penuh dan logo Compact Disc di bagian bawah CD. Kunci uji berbeda. Hapus versi lama sebelum instal. Favorit lokal akan terhapus.'
