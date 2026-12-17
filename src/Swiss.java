@@ -32,7 +32,7 @@ final class Swiss {
  private static final ThreadPoolExecutor reader=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,
     new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
  static {reader.allowCoreThreadTimeOut(true);}
- Swiss(Main host,Main.Panel view){this.host=host;this.view=view;}
+ Swiss(Main host,Main.Panel view){this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
   String album="",format="—",channels="—",rate="—",depth="—";
@@ -90,7 +90,7 @@ final class Swiss {
   return data;
  }
  private void load(Song song){
-  current=song; info=new Info();view.angle=0;seek=-1;
+  current=song;selectDesign(); info=new Info();view.angle=0;seek=-1;
   if(song==null)return;
   reader.execute(()->{
    Info result=read(song);
@@ -125,9 +125,57 @@ final class Swiss {
   if(cut<s.length())text(s.substring(cut).trim(),18,y+size,size,bold,324);
  }
  private final Shader silver=new SweepGradient(0,0,new int[]{0xff9ba0a8,0xfffaf9f4,0xffa0a3aa,0xffd4d7da,0xff93979e,0xfffffef7,0xffc6c8cd,0xff9499a0,0xff9ba0a8},null);
+ int mode;
+ boolean dirty=true;
+ private final java.util.ArrayList<Integer> bag=new java.util.ArrayList<>();
+ private int style=-1;
+ private Bitmap label;
+ private Labels designs;
+ private Song labelSong;
+ private final RectF bounds=new RectF(-128,-128,128,128);
+
+ void choose(int selection){
+  if(mode==selection)return;
+  mode=selection;bag.clear();selectDesign();
+ }
+ private void selectDesign(){
+  dirty=true;
+  if(current==null||mode==1)return;
+  style=mode==0?view.nextStyle(bag,style):mode-2;
+ }
+ private void renderLabel(){
+  if(designs==null)designs=new Labels(host.getAssets());
+  if(labelSong!=current){designs.next();labelSong=current;}
+  if(label==null){
+   label=Bitmap.createBitmap(1024,1024,Bitmap.Config.ARGB_8888);
+   label.setHasMipMap(true);
+  }
+  label.eraseColor(Color.TRANSPARENT);
+  Canvas target=new Canvas(label);
+  target.translate(512,512);target.scale(4,4);
+  Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);target.clipPath(edge);
+  designs.draw(target,style,current.artist,
+    host.prefs.getBoolean("swiss.discTitle",false)?current.title:null,
+    host.prefs.getBoolean("swiss.marker",true),host.prefs.getBoolean("swiss.number",true));
+  view.finishDisc(target);
+  dirty=false;
+ }
+ private void drawDesign(){
+  if(dirty)renderLabel();
+  if(view.spindle==null)view.spindle=view.makeSpindle();
+  if(view.markedSong!=current)view.engrave(current);
+  c.save();c.scale(84f/128,84f/128);
+  c.save();c.rotate(view.angle);c.drawBitmap(label,null,bounds,face);c.restore();
+  c.drawCircle(0,0,128,view.sheen);
+  c.drawBitmap(view.spindle,null,view.spindleBox,face);
+  c.rotate(view.angle);c.drawBitmap(view.matrixMark,null,view.markBox,face);
+  c.restore();
+ }
  private void disc(float x,float y){
-  c.save();c.translate(x,y);c.rotate(view.angle);
+  c.save();c.translate(x,y);
   dot(0,0,85,0xffa6a6a6);
+  if(current!=null&&mode!=1){drawDesign();c.restore();return;}
+  c.rotate(view.angle);
   face.setShader(silver);c.drawCircle(0,0,84,face);face.setShader(null);
   Bitmap b=info.artwork;
   if(b!=null){

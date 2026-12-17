@@ -366,7 +366,8 @@ public class Main extends Activity{
   Labels labels;
   Song labelSong;
   final ArrayList<Integer> bag=new ArrayList<>();
-  int nextStyle(){
+  int nextStyle(){return nextStyle(bag,style);}
+  int nextStyle(ArrayList<Integer> bag,int style){
    if(bag.isEmpty()){
     for(int i=0;i<modes.length-2;i++)bag.add(i);
     Collections.shuffle(bag,shuffle);
@@ -379,19 +380,21 @@ public class Main extends Activity{
    LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
    int pad=(int)(22*getResources().getDisplayMetrics().density);
    body.setPadding(pad,pad/2,pad,pad/2);
-   if(theme==0){
-   Button choice=new Button(Main.this);choice.setText(modes[mode]);body.addView(choice);
-   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,mode,(dlg,n)->{
-    bag.clear();mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
-    shown=-1;printedSong=null;invalidate();dlg.dismiss();
+   boolean isSwiss=theme!=0;
+   Button choice=new Button(Main.this);choice.setText(modes[isSwiss?swiss.mode:mode]);body.addView(choice);
+   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,isSwiss?swiss.mode:mode,(dlg,n)->{
+    if(isSwiss)swiss.choose(n);
+    else {bag.clear();mode=n;shown=-1;printedSong=null;}
+    choice.setText(modes[n]);prefs.edit().putInt(isSwiss?"swissDiscMode":"discMode",n).apply();
+    invalidate();dlg.dismiss();
    }).show());
    for(String key:new String[]{"marker","number","discTitle"}){
     CheckBox check=new CheckBox(Main.this);
     check.setText(key.equals("marker")?"Tulisan spidol":key.equals("discTitle")?"Judul lagu di CD (ganti artis)":"Nomor acak • B dan D");
-    check.setChecked(prefs.getBoolean(key,!key.equals("discTitle")));
-    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;invalidate();});
+    String option=isSwiss?"swiss."+key:key;
+    check.setChecked(prefs.getBoolean(option,!key.equals("discTitle")));
+    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(option,on).apply();if(isSwiss)swiss.dirty=true;else printedSong=null;invalidate();});
     body.addView(check);
-   }
    }
    TextView rate=new TextView(Main.this);body.addView(rate);
    SeekBar bar=new SeekBar(Main.this);bar.setMax(50);bar.setMin(5);
@@ -419,7 +422,7 @@ public class Main extends Activity{
   }
   void settings(){
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
-   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Rotasi CD","Tema pemutar • "+themes[theme],"Info DISK"};
+   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
@@ -431,7 +434,7 @@ public class Main extends Activity{
     else if(theme==0&&i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(i==6)layout.start();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.15.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.15.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
