@@ -425,7 +425,7 @@ public class Main extends Activity{
   int backdrop=prefs.getInt("backdrop",Color.BLACK);
   int theme=prefs.getInt("playerTheme",0);
   final Swiss swiss=new Swiss(Main.this,this);
-  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark"};
+  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark","Swiss AMOLED"};
   void chooseTheme(){
    new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme,(dialog,n)->{
     theme=n; prefs.edit().putInt("playerTheme",n).apply();
@@ -441,6 +441,26 @@ public class Main extends Activity{
      .setNegativeButton("Nanti",null).show();
   }
   final String[] styles={"A — Linear","B — Retro Digital","C — Fluid","Off"};
+  final String[] accentNames={"Merah klasik","Oranye","Kuning emas","Hijau","Toska","Biru","Ungu","Merah muda"};
+  // Light and dark variants keep small dots visible on both backgrounds.
+  final int[] paperAccents={0xffef4728,0xffcf5900,0xffa57500,0xff168044,0xff007e82,0xff1565d8,0xff773dd1,0xffcd226c};
+  final int[] nightAccents={0xffef4728,0xffff882d,0xffffcf38,0xff48db84,0xff28ddd0,0xff509aff,0xffb088ff,0xffff669e};
+  int accentIndex=prefs.getInt("swissAccent",0);
+  int accent(int index){return (theme==1?paperAccents:nightAccents)[index];}
+  void chooseAccent(){
+   CharSequence[] items=new CharSequence[accentNames.length];
+   for(int i=0;i<items.length;i++){
+    android.text.SpannableString label=new android.text.SpannableString("●   "+accentNames[i]);
+    label.setSpan(new android.text.style.ForegroundColorSpan(accent(i)),0,1,33);
+    items[i]=label;
+   }
+   new AlertDialog.Builder(Main.this).setTitle("Warna aksen Swiss")
+    .setSingleChoiceItems(items,accentIndex,(dialog,index)->{
+     accentIndex=index;
+     prefs.edit().putInt("swissAccent",index).apply();
+     invalidate();dialog.dismiss();
+    }).setNegativeButton("Batal",null).show();
+  }
   void spectrumMenu(){
    Spectrum spec=swiss.spectrum;
    new AlertDialog.Builder(Main.this).setTitle("Spektrum audio").setSingleChoiceItems(styles,spec.mode,(d,n)->{
@@ -450,20 +470,20 @@ public class Main extends Activity{
   }
   void settings(){
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
-   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Info DISK"};
+   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else if(i==7||theme!=0&&i==4)chooseTheme();
+    else if(theme==0?i==7:i==4)chooseTheme();
     else if(theme==0&&i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
     else if(theme==0&&i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(theme!=0&&i==5)spectrumMenu();
-    else if(theme==0&&i==6)layout.start();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.16.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(i==6){if(theme==0)layout.start();else chooseAccent();}
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.17.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -574,7 +594,7 @@ public class Main extends Activity{
    c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
    if(theme!=0){
-    swiss.draw(c,theme==2,songs.isEmpty()?null:songs.get(index),status);
+    swiss.draw(c,theme,songs.isEmpty()?null:songs.get(index),status);
     return;
    }
    layout.viewport(getWidth(),getHeight(),scale);

@@ -23,7 +23,7 @@ final class Swiss {
  private final Typeface bold=Typeface.create("sans-serif",Typeface.BOLD);
  private final Typeface mono=Typeface.MONOSPACE;
  private final Typeface regular=Typeface.DEFAULT;
- private static final int RED=0xffef4728;
+ private int accent;
  private int bg,fg,rule;
  private float unit,left,top,extra,seek=-1;
  private boolean landscape;
@@ -207,7 +207,7 @@ final class Swiss {
   dot(180,0,28,fg);
   if(on){for(int x:new int[]{175,185})line(x,-10,x,10,5,bg);}
   else triangle(181,0,1,bg);
-  int a=shuffle?RED:fg,b=repeat?RED:fg;
+  int a=shuffle?accent:fg,b=repeat?accent:fg;
   for(int i:new int[]{-1,1}){
    path.reset();path.moveTo(28,i*7);path.cubicTo(40,i*7,39,-i*7,50,-i*7);
    path.moveTo(46,-i*7-4);path.lineTo(51,-i*7);path.lineTo(46,-i*7+4);
@@ -219,8 +219,10 @@ final class Swiss {
   }
   if(repeat)text("1",317,4,10,mono,10);
  }
- void draw(Canvas canvas,boolean dark,Song song,String status){
-  c=canvas;bg=dark?0xff101010:0xfffaf7f0;fg=dark?0xfffaf7f0:0xff101010;
+ void draw(Canvas canvas,int theme,Song song,String status){
+  boolean dark=theme>=2;
+  accent=view.accent(view.accentIndex);
+  c=canvas;bg=theme==3?Color.BLACK:dark?0xff101010:0xfffaf7f0;fg=dark?0xfffaf7f0:0xff101010;
   rule=dark?0xffa9a8a5:0xff595957;
   c.drawColor(bg);
   if(current!=song)load(song);
@@ -242,7 +244,7 @@ final class Swiss {
    int y=18+7*i,x=i==1?324:335;
    line(318,y,342,y,1.5f,fg);dot(x,y,3,fg);dot(x,y,1.5f,bg);
   }
-  line(0,49,360,49,.65f,rule);pen.setColor(RED);c.drawRect(18,65,30,77,pen);
+  line(0,49,360,49,.65f,rule);pen.setColor(accent);c.drawRect(18,65,30,77,pen);
   text(track,42,78,16,mono,193);
   int hash=song==null?0:song.uri.hashCode();
   for(int x=243;x<341;){int width=1+((hash>>>((x%29)))&3);line(x,61,x,81,width,fg);x+=width+1+(x%2);}
@@ -250,7 +252,7 @@ final class Swiss {
   boolean show=spectrum.mode!=3&&host.allowed;
   float height=Math.min(49,19+extra*.22f);
   title(song==null?"DISK":clean(song.title),show?bottom-height-31:bottom);
-  boolean fading=spectrum.draw(c,on,bottom-74,height,fg,RED);
+  boolean fading=spectrum.draw(c,on,bottom-74,height,fg,accent);
   text(song==null?status:clean(song.artist),18,bottom-43,song==null?15:24,regular,324);
   text(info.album,18,bottom-16,13,mono,324);
   if(landscape){line(360,0,360,380,.65f,rule);c.translate(360,0);}
@@ -264,12 +266,12 @@ final class Swiss {
   text(info.rate,215,step*2.7f,15,mono,132);
   text(info.depth,215,step*3.7f,15,mono,132);
   for(int i=1;i<=4;i++)line(215,i*step,344,i*step,.5f,rule);
-  dot(220,step*4.5f,5,RED);text(on?"PLAYING":"PAUSED",235,step*4.5f+5,14,mono,110);
+  dot(220,step*4.5f,5,accent);text(on?"PLAYING":"PAUSED",235,step*4.5f+5,14,mono,110);
   c.translate(0,row);line(0,0,360,0,.65f,rule);
   int d=live!=null&&live.ready?live.duration():info.duration;
   int t=seek>=0?(int)(seek*d):live!=null&&live.ready?Math.min(d,live.position()):0;
   float end=18+(d>0?324f*t/d:0);
-  line(18,24,342,24,2,0x66888888);line(18,24,end,24,2.5f,fg);dot(end,24,5.5f,RED);
+  line(18,24,342,24,2,0x66888888);line(18,24,end,24,2.5f,fg);dot(end,24,5.5f,accent);
   if(t/1000!=second||d!=length){
    second=t/1000;length=d;elapsed=view.time(t);remaining="−"+view.time(Math.max(0,d-t));
   }
