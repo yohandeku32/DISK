@@ -31,9 +31,8 @@ final class Labels {
         Rect box=new Rect();
         pen.getTextBounds(s,0,s.length(),box);
         if(box.isEmpty())return;
-        float fy=Math.min(h/box.height(),w/box.width()*1.24f);
-        float fx=Math.min(w/box.width(),fy*(font==ink?1.75f:1.27f));
-        c.save();c.translate(x,y);c.scale(fx,fy);
+        float uniform=Math.min(w/box.width(),h/box.height());
+        c.save();c.translate(x,y);c.scale(uniform,uniform);
         c.drawText(s,-box.exactCenterX(),-box.exactCenterY(),pen);c.restore();
     }
     // Each note is one hand-lettered glyph, including its line breaks and underline.
@@ -57,11 +56,23 @@ final class Labels {
         c.restore();
     }
     private void name(Canvas c,String artist,float x,float y,float w,float h){
-        for(int n=0;n<ARTISTS.length;n++){
+        artist=artist.toUpperCase(Locale.ROOT);
+        // Only the first three traced wordmarks are fully uppercase.
+        for(int n=0;n<3;n++){
             if(artist.equalsIgnoreCase(ARTISTS[n])){fit(c,glyph(n),ink,x,y,w,h);return;}
         }
-        if(artist.codePointCount(0,artist.length())>20)
-            artist=artist.substring(0,artist.offsetByCodePoints(0,19)).trim()+"…";
+        int count=artist.codePointCount(0,artist.length());
+        if(count>13){
+            if(count>34)artist=artist.substring(0,artist.offsetByCodePoints(0,33)).trim()+"…";
+            int mid=artist.offsetByCodePoints(0,artist.codePointCount(0,artist.length())/2);
+            int left=artist.lastIndexOf(' ',mid),right=artist.indexOf(' ',mid);
+            int split=left<0?right:right<0?left:mid-left<right-mid?left:right;
+            if(split<1)split=mid;
+            c.save();c.translate(x,y);c.rotate(-2);
+            fit(c,artist.substring(0,split).trim(),letters,0,-h*.23f,w*.85f,h*.43f);
+            fit(c,artist.substring(split).trim(),letters,0,h*.23f,w*.98f,h*.43f);
+            c.restore();return;
+        }
         c.save();c.translate(x,y);c.rotate(-3);
         fit(c,artist,letters,0,-h*.09f,w*.96f,h*.78f);
         pen.setTextSize(100);
@@ -69,11 +80,11 @@ final class Labels {
         Path line=new Path();line.moveTo(-r,h*.41f);line.quadTo(0,h*.25f,r,h*.37f);
         line.quadTo(0,h*.34f,-r,h*.46f);c.drawPath(line,pen);c.restore();
     }
-    void draw(Canvas c,int i,String artist,boolean writing,boolean numbers){
+    void draw(Canvas c,int i,String artist,String title,boolean writing,boolean numbers){
         if(note<0)next();
-        drawDesign(c,i,artist,writing,numbers,note);
+        drawDesign(c,i,artist,title,writing,numbers,note);
     }
-    void drawDesign(Canvas c,int i,String artist,boolean writing,boolean numbers,int n){
+    void drawDesign(Canvas c,int i,String artist,String title,boolean writing,boolean numbers,int n){
         c.save();c.scale(128f/220,128f/220);
         surface.draw(c,i);
         if(writing){
@@ -82,6 +93,7 @@ final class Labels {
             pen.setColor(DiscSurface.lightInk(i)?0xedece9e4:
                 i==8||i==10?0xfa131950:i==15?0xfa66102e:0xf709080e);
             String phrase=glyph(n+ARTISTS.length);
+            if(title!=null&&!title.trim().isEmpty())a=title.trim();
             name(c,a,0,-128,i==16?216:257,82);
             noteInk(c,phrase,i);
             if(numbers&&(i==1||i==3))

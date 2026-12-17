@@ -353,10 +353,10 @@ public class Main extends Activity{
     bag.clear();mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
     shown=-1;printedSong=null;invalidate();dlg.dismiss();
    }).show());
-   for(String key:new String[]{"marker","number"}){
+   for(String key:new String[]{"marker","number","discTitle"}){
     CheckBox check=new CheckBox(Main.this);
-    check.setText(key.equals("marker")?"Tulisan spidol":"Nomor acak • B dan D");
-    check.setChecked(prefs.getBoolean(key,true));
+    check.setText(key.equals("marker")?"Tulisan spidol":key.equals("discTitle")?"Judul lagu di CD (ganti artis)":"Nomor acak • B dan D");
+    check.setChecked(prefs.getBoolean(key,!key.equals("discTitle")));
     check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;invalidate();});
     body.addView(check);
    }
@@ -384,7 +384,7 @@ public class Main extends Activity{
     else if(i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -427,7 +427,7 @@ public class Main extends Activity{
    if(mode!=1&&song!=null){
     if(labels==null)labels=new Labels(getAssets());
     if(labelSong!=song){labels.next();labelSong=song;}
-    labels.draw(c,style,song.artist,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
+    labels.draw(c,style,song.artist,prefs.getBoolean("discTitle",false)?song.title:null,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
     finishDisc(c);return;
    }
    shade(-128,128,0xfff7e7d2,0xffb4c1ce);
