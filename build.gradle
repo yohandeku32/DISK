@@ -1,6 +1,7 @@
 plugins { id 'com.android.application' version '8.7.3' }
 android {
  namespace 'id.deku.disk'
+ packaging { jniLibs { pickFirsts += ['**/libc++_shared.so'] } }
  compileSdk 35
  defaultConfig {
   applicationId 'id.deku.disk'
