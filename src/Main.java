@@ -31,7 +31,7 @@ public class Main extends Activity{
   new Thread(()->{
    ArrayList<Song> list=new ArrayList<>();
    Uri base=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
-   try(Cursor c=getContentResolver().query(base,new String[]{"_id","title","artist"},"is_music!=0",null,"title COLLATE NOCASE")){
+   try(Cursor c=getContentResolver().query(base,new String[]{"_id","title","artist"},"is_music!=0 OR lower(_display_name) LIKE '%.flac' OR lower(_display_name) LIKE '%.alac' OR lower(_display_name) LIKE '%.m4a' OR lower(_display_name) LIKE '%.ape' OR lower(_display_name) LIKE '%.wv'",null,"title COLLATE NOCASE")){
     while(c!=null&&c.moveToNext())list.add(new Song(ContentUris.withAppendedId(base,c.getLong(0)),c.getString(1),c.getString(2)));
    }catch(Exception ignored){}
    runOnUiThread(()->{if(isDestroyed())return;
@@ -251,19 +251,34 @@ public class Main extends Activity{
   Bitmap printed,source;
   Song printedSong;
   final RectF face=new RectF(-128,-128,128,128);
-  void compactDisc(Canvas c){
-   Paint mark=new Paint(Paint.ANTI_ALIAS_FLAG);
-   mark.setColor(Color.WHITE);
-   mark.setShadowLayer(1.5f,0,.5f,0xee000000);
-   mark.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
-   mark.setTextAlign(Paint.Align.CENTER);
-   mark.setTextSize(4.2f);mark.setLetterSpacing(.18f);
-   c.drawText("COMPACT",3,48,mark);
-   mark.setTextSize(19);mark.setLetterSpacing(-.075f);
-   mark.setTextScaleX(.96f);
-   c.drawText("disc",0,63,mark);
-   mark.setTextScaleX(1);mark.setLetterSpacing(.045f);mark.setTextSize(4.1f);
-   c.drawText("DIGITAL AUDIO",0,69,mark);
+  final Paint sheen=new Paint(7);
+  void finishDisc(Canvas c){
+   // Bake print grain and hairline scratches once per cover, beneath the hub.
+   Random noise=new Random(1907);
+   Paint hair=new Paint(1);
+   hair.setStyle(Paint.Style.STROKE);hair.setStrokeCap(Paint.Cap.ROUND);
+   for(int j=0;j<19000;j++){
+    hair.setColor(noise.nextBoolean()?0x28ffffff:0x22000000);
+    hair.setStrokeWidth(.32f);
+    c.drawPoint(noise.nextFloat()*256-128,noise.nextFloat()*256-128,hair);
+   }
+   for(int j=0;j<115;j++){
+    c.save();c.rotate(noise.nextFloat()*360);
+    float r=48+noise.nextFloat()*77,len=2+noise.nextFloat()*12;
+    hair.setStrokeWidth(.15f+noise.nextFloat()*.22f);
+    hair.setColor(0x19000000);float slope=noise.nextFloat()*5-2.5f;
+    c.drawLine(r,0,r+slope,len,hair);
+    hair.setColor(j%6==0?0x70ffffff:0x38ffffff);
+    c.drawLine(r+.28f,0,r+slope+.28f,len,hair);c.restore();
+   }
+   for(int j=0;j<38;j++){
+    float r=48+noise.nextFloat()*79;
+    hair.setStrokeWidth(.24f);hair.setColor(0x32ffffff);
+    c.drawArc(-r,-r,r,r,noise.nextFloat()*360,2+noise.nextFloat()*14,false,hair);
+   }
+   if(sheen.getShader()==null) sheen.setShader(new SweepGradient(0,0,
+    new int[]{0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0,0x0bffffff,0,0x1baecaff,0x39ffffff,0x18ffe0ab,0,0},
+    new float[]{0,.09f,.14f,.16f,.18f,.21f,.42f,.45f,.51f,.61f,.65f,.68f,.72f,1}));
   }
   void printDisc(Song song){
    if(printed==null)printed=Bitmap.createBitmap(900,900,Bitmap.Config.ARGB_8888);
@@ -284,7 +299,7 @@ public class Main extends Activity{
      r.lineTo(131,135);p.setColor(0xff547598-i*0x0e1014);c.drawPath(r,p);
     }
    }
-   c.save();c.translate(0,46);compactDisc(c);c.restore();
+   finishDisc(c);
    // Reference radii 125, 101, 94, 58, 49 and 40 on a 362 px disc.
    rim(c,44.2f,0xff161014,0xff302111,0xff090910,0xff062635,0xff04071a,0xff171020,0xff07080a,0xff161014);
    circle(c,0,0,42,0x49000000);
@@ -308,9 +323,9 @@ public class Main extends Activity{
    circle(c,0,0,14.2f,Color.BLACK);
   }
   protected void onDraw(Canvas c){
-   c.drawColor(Color.BLACK);scale=Math.min(getWidth()/360f,getHeight()/740f);top=(getHeight()-740*scale)/2;
+   c.drawColor(Color.BLACK);scale=Math.min(getWidth()/340f,getHeight()/704f);top=(getHeight()-704*scale)/2;
    c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);
-   c.save();c.translate(36,41);c.rotate(45);box(c,-12,0,14,3,1,white);box(c,-1,-11,3,14,1,white);c.restore();label(c,"D I S K",147,48,20,white,100);
+   c.save();c.translate(36,41);c.rotate(45);box(c,-12,0,14,3,1,white);box(c,-1,-11,3,14,1,white);c.restore();
    for(int i=0;i<3;i++)circle(c,310+i*9,41,2.5f,white);
    Song s=songs.isEmpty()?null:songs.get(index);
    if(s!=null&&shown!=index){
@@ -327,8 +342,8 @@ public class Main extends Activity{
    c.save();c.rotate(angle);
    if(printed==null||printedSong!=s||source!=cover)printDisc(s);
    p.setColor(white);c.drawBitmap(printed,null,face,p);
-   c.restore();p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
-   int d=live!=null&&live.ready?live.mp.getDuration():0,t=d>0?live.mp.getCurrentPosition():0;
+   c.restore();c.drawCircle(0,0,127,sheen);p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
+   int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
    lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
    controls(c,on);
    if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
@@ -371,7 +386,7 @@ public class Main extends Activity{
    if(scrub>=0){
     scrub=Math.max(0f,Math.min(1f,(x-145)/90));
     if(action==MotionEvent.ACTION_UP){
-     if(live!=null&&live.ready)live.seek((int)(scrub*live.mp.getDuration()));
+     if(live!=null&&live.ready)live.seek((int)(scrub*live.duration()));
      scrub=-1;
     }
     invalidate();return true;
@@ -381,7 +396,7 @@ public class Main extends Activity{
    if(songs.isEmpty()){scan();return true;}
    if(y<72&&x>255)new AlertDialog.Builder(Main.this).setItems(new String[]{"Pindai ulang dan hentikan musik","Info DISK"},(a,i)->{
     if(i==0){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-    else Toast.makeText(Main.this,"DISK · Onyx 0.6.0",0).show();}).show();
+    else Toast.makeText(Main.this,"DISK · Onyx 0.7.0 · LibVLC",0).show();}).show();
    else if(y<72||y>355&&y<417||y>636)library(y>636&&x<180);
    else if(y>=430&&y<483)library(false);
    invalidate();return true;
