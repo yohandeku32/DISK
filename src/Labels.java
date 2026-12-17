@@ -2,108 +2,118 @@ package id.deku.disk;
 
 import android.content.res.AssetManager;
 import android.graphics.*;
-
-
 import java.util.*;
 
 final class Labels {
     private final DiscSurface surface=new DiscSurface();
-    private final Typeface marker,pen;
-    private final Paint ink=new Paint(7);
-    private final Random rng=new Random();
-
+    private final Typeface letters,ink;
+    private final Paint pen=new Paint(7);
+    private final Random random=new Random();
+    static final String[] ARTISTS={"Hindia","NOAH","Tulus","Dewa 19","Raisa","Coldplay",
+        "Sheila On 7","Adele","Radiohead","Yura Yunita","Queen","Chrisye"};
+    // U+E00C onwards, in the same order as the lettering in the design sheets.
+    static final String[] NOTES={"Top 40 This Year","Play It Loud!","Good Old Days","Road Trip Vol. 02",
+        "For Someone Special","Late Night Mix","Don't Erase!","Memories Forever","Best of All Time",
+        "My Favorite Songs","Turn It Up!","Back in the Day"};
+    private int note=-1;
     Labels(AssetManager assets){
-        marker=Typeface.createFromAsset(assets,"PermanentMarker-Regular.ttf");
-        pen=Typeface.createFromAsset(assets,"Kalam-Bold.ttf");
-        ink.setTextAlign(Paint.Align.CENTER);
+        letters=Typeface.createFromAsset(assets,"Kalam-Bold.ttf");
+        ink=Typeface.createFromAsset(assets,"DiskInk.ttf");
     }
-
-    String clean(String s,String fallback){
-        if(s==null||s.trim().isEmpty()||s.equalsIgnoreCase("<unknown>"))return fallback;
-        return s.trim().replaceAll("\\s+"," ");
+    void next(){
+        note=note<0?random.nextInt(NOTES.length):(note+1+random.nextInt(NOTES.length-1))%NOTES.length;
     }
+    private String glyph(int n){return String.valueOf((char)(0xe000+n));}
 
-    void writeSong(Canvas c,String s,float x,float y,float size,float width,float curve,float tilt){
-        ink.setTextSize(size*.65f);
-        write(c,DiscText.shortTitle(s,ink.measureText(s)>width),x,y,size,width,curve,tilt);
+    // Center the visible ink rather than the font's baseline or advance.
+    private void fit(Canvas c,String s,Typeface font,float x,float y,float w,float h){
+        pen.setTypeface(font);pen.setTextSize(256);pen.setStyle(Paint.Style.FILL);
+        Rect box=new Rect();
+        pen.getTextBounds(s,0,s.length(),box);
+        if(box.isEmpty())return;
+        float fy=Math.min(h/box.height(),w/box.width()*1.24f);
+        float fx=Math.min(w/box.width(),fy*1.32f);
+        c.save();c.translate(x,y);c.scale(fx,fy);
+        c.drawText(s,-box.exactCenterX(),-box.exactCenterY(),pen);c.restore();
     }
-
-    void write(Canvas c,String s,float x,float y,float size,float width,float curve,float tilt){
-        ink.setTextSize(size);
-        float w=ink.measureText(s);
-        if(w>width)ink.setTextSize(size*Math.max(.65f,width/w));
-        if(ink.measureText(s)>width){
-            int n=ink.breakText(s,true,width-ink.measureText("…"),null);
-            if(n>0&&Character.isHighSurrogate(s.charAt(n-1)))n--;
-            s=s.substring(0,n).trim()+"…";
+    private void name(Canvas c,String artist,float x,float y,float w,float h){
+        for(int n=0;n<ARTISTS.length;n++){
+            if(artist.equalsIgnoreCase(ARTISTS[n])){fit(c,glyph(n),ink,x,y,w,h);return;}
         }
-        c.save();
-        c.translate(x,y);
-        c.rotate(tilt+rng.nextFloat()*2-1);
-        if(curve==0)c.drawText(s,0,0,ink);
-        else{
-            Path path=new Path();
-            path.moveTo(-width/2,curve);
-            path.quadTo(0,-curve,width/2,curve);
-            c.drawTextOnPath(s,path,0,0,ink);
-        }
-        c.restore();
+        if(artist.codePointCount(0,artist.length())>20)
+            artist=artist.substring(0,artist.offsetByCodePoints(0,19)).trim()+"…";
+        c.save();c.translate(x,y);c.rotate(-3);
+        fit(c,artist,letters,0,-h*.09f,w*.96f,h*.78f);
+        pen.setTextSize(100);
+        float r=Math.min(w*.32f,pen.measureText(artist)*h/370);
+        Path line=new Path();line.moveTo(-r,h*.41f);line.quadTo(0,h*.25f,r,h*.37f);
+        line.quadTo(0,h*.34f,-r,h*.46f);c.drawPath(line,pen);c.restore();
     }
-
-    void star(Canvas c,float x,float y){
-        Path shape=new Path();
-        for(int i=0;i<5;i++){
-            double a=i*Math.PI*.8-1.36;
-            float u=x+24*(float)Math.cos(a),v=y+24*(float)Math.sin(a);
-            if(i==0)shape.moveTo(u,v);else shape.lineTo(u,v);
-        }
-        shape.close();
-        ink.setStyle(Paint.Style.STROKE);ink.setStrokeWidth(5);
-        ink.setStrokeJoin(Paint.Join.ROUND);c.drawPath(shape,ink);ink.setStyle(Paint.Style.FILL);
+    void draw(Canvas c,int i,String artist,boolean writing,boolean numbers){
+        if(note<0)next();
+        drawDesign(c,i,artist,writing,numbers,note);
     }
-
-    void line(Canvas c,float x,float y,float w){
-        Path path=new Path();path.moveTo(x-w,y);path.quadTo(x,y-13,x+w,y-5);
-        path.quadTo(x,y-4,x-w,y+5);c.drawPath(path,ink);
-    }
-
-    void draw(Canvas c,int i,String artist,String title,boolean handwriting,boolean numbers){
+    void drawDesign(Canvas c,int i,String artist,boolean writing,boolean numbers,int n){
         c.save();c.scale(128f/220,128f/220);
         surface.draw(c,i);
-        if(handwriting){
-            String author=DiscText.first(clean(artist,"DISK")),song=DiscText.shortTitle(clean(title,"Untitled"),false);
-            String track=String.format(Locale.US,"%02d",1+rng.nextInt(99));
-            ink.setColor(i==4?0xefece9ef:0xf20c080c);
-            ink.setTypeface(i==1||i==3||i==4?pen:marker);
-            switch(i){
-                case 0: case 2:
-                    write(c,author.toUpperCase(Locale.ROOT),0,-123,76,304,66,-2);
-                    writeSong(c,i==2?song.toUpperCase(Locale.ROOT):song,0,172,69,320,-75,-3);
-                    if(i==2)star(c,151,0);
-                    break;
-                case 1:
-                    write(c,author,0,-107,69,302,32,-3);
-                    writeSong(c,song,-23,155,78,201,0,-6);
-                    line(c,-24,164,76);
-                    if(numbers)write(c,"#"+track,111,96,38,85,0,-13);
-                    break;
-                case 3:
-                    write(c,author,0,94,30,272,0,0);
-                    writeSong(c,song,0,126,37,245,0,0);
-                    if(numbers)write(c,"Track "+track,0,159,36,210,0,1);
-                    break;
-                case 4:
-                    write(c,author,0,-104,74,276,15,-5);
-                    writeSong(c,song,-15,154,74,217,0,-8);
-                    star(c,126,94);
-                    break;
-                case 5:
-                    write(c,author,0,114,34,250,0,-2);
-                    writeSong(c,song,0,152,45,238,0,-4);
-                    line(c,0,170,63);
-                    break;
+        if(writing){
+            String a=artist==null||artist.trim().isEmpty()||artist.equalsIgnoreCase("<unknown>")?
+                "DISK":DiscText.first(artist.trim());
+            pen.setColor(DiscSurface.lightInk(i)?0xedece9e4:
+                i==8||i==10?0xfa131950:i==15?0xfa66102e:0xf709080e);
+            String phrase=glyph(n+ARTISTS.length);
+            if(i==3||i==5){
+                name(c,a,0,104,205,39);
+                fit(c,phrase,ink,0,152,204,49);
+            }else{
+                name(c,a,0,-128,i==16?231:257,82);
+                if(i==12)fit(c,phrase,ink,-24,129,213,76);
+                else if(i==16)fit(c,phrase,ink,0,151,210,54);
+                else fit(c,phrase,ink,0,129,237,83);
             }
+            if(numbers&&(i==1||i==3))
+                fit(c,String.format(Locale.US,"#%02d",1+random.nextInt(99)),letters,141,i==1?65:-13,49,23);
+            doodle(c,i);
         }
         c.restore();
+    }
+    private void doodle(Canvas c,int i){
+        c.save();
+        c.translate(i==2||i==11||i==13||i==15||i==16?144:-136,
+            i==2||i==11||i==13||i==15||i==16?-18:62);
+        pen.setStrokeWidth(3);pen.setStyle(Paint.Style.STROKE);
+        pen.setStrokeCap(Paint.Cap.ROUND);pen.setStrokeJoin(Paint.Join.ROUND);
+        Path d=new Path();
+        switch(i){
+            case 2:case 6:case 13:
+                for(int j=0;j<5;j++){
+                    double a=j*Math.PI*.8-1.35;
+                    float x=20*(float)Math.cos(a),y=20*(float)Math.sin(a);
+                    if(j==0)d.moveTo(x,y);else d.lineTo(x,y);
+                }d.close();break;
+            case 7:case 16:
+                d.moveTo(6,-18);d.lineTo(-12,1);d.lineTo(2,1);d.lineTo(-7,18);
+                d.lineTo(14,-5);d.lineTo(1,-5);d.close();break;
+            case 8:
+                c.drawLine(-7,-9,-7,-5,pen);c.drawLine(7,-10,7,-6,pen);
+                d.moveTo(-15,1);d.quadTo(0,26,15,0);break;
+            case 9:
+                c.drawRoundRect(-23,-4,23,7,3,3,pen);
+                d.moveTo(-15,-4);d.lineTo(-9,-16);d.lineTo(9,-16);d.lineTo(15,-4);
+                for(int x:new int[]{-13,13})c.drawCircle(x,9,4,pen);break;
+            case 10:
+                d.moveTo(0,6);d.lineTo(0,24);d.lineTo(-11,15);
+                for(int j=0;j<5;j++){c.drawOval(-4,-16,4,-3,pen);c.rotate(72);}break;
+            case 11:
+                d.moveTo(0,-18);d.cubicTo(27,-9,15,23,-9,13);d.cubicTo(8,13,12,-9,0,-18);break;
+            case 14:
+                c.rotate(-12);c.drawRoundRect(-21,-13,21,13,3,3,pen);
+                c.drawCircle(-9,-2,4,pen);c.drawCircle(9,-2,4,pen);c.drawLine(-10,8,10,8,pen);break;
+            case 15:
+                d.moveTo(0,15);d.cubicTo(-33,-8,-10,-24,0,-8);d.cubicTo(14,-27,30,-12,0,15);break;
+            case 17:
+                pen.setStyle(Paint.Style.FILL);fit(c,"08.12.03",letters,284,-63,68,19);break;
+        }
+        c.drawPath(d,pen);pen.setStyle(Paint.Style.FILL);c.restore();
     }
 }

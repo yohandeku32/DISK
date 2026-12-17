@@ -23,9 +23,78 @@ final class DiscSurface {
         c.drawText(value,x,y,p);p.setTextScaleX(1);
     }
 
+    // G through R. Each palette is sampled twice around the same spindle.
+    private static final int[][] FINISHES={
+        {0xff005199,0xff0dbcff,0xff74f3fe,0xff147ce4,0xff023c81,0xff0bbfff},
+        {0xff780b24,0xffd0082d,0xffff4465,0xff9f021d,0xff510c21,0xffb80029},
+        {0xffc3cadc,0xfff6fcff,0xffd2dff9,0xfff5f2f4,0xffd1d2d9},
+        {0xff04382b,0xff006343,0xff11bc79,0xff016540,0xff05261f},
+        {0xffa993e4,0xffe8bbfa,0xffb7b2f6,0xffd4a4e8,0xffaba0e0},
+        {0xff19191b,0xff38383a,0xff484649,0xff28282a,0xff18181b},
+        {0xffed671c,0xfffc8637,0xffe95f13,0xffff8a3d},
+        {0xff252830,0xff414449,0xff66696a,0xff2c3037,0xff16191d},
+        {0xff030e29,0xff0e2962,0xff164490,0xff061e50,0xff040e2c},
+        {0xffed8db6,0xffffd9e6,0xffefa4c9,0xfff6b8d1,0xffe88db3},
+        {0xfff3e8d0,0xfffff7e6,0xfff4e6cd},
+        {0xff939192,0xffd4cccb,0xfffffdf6,0xffb3b1b5,0xff787779,0xffdedde0,0xfffafafa,0xffaaa8a9}
+    };
+    static boolean lightInk(int i){
+        return i==4||i==7||i==9||i==11||i==13||i==14;
+    }
+    private void newPrint(Canvas c,int i){
+        if(i==12){
+            p.setColor(0xfff6e9cb);c.drawRect(-221,-60,221,60,p);
+            for(int j=0;j<3;j++){
+                p.setColor(0xfff5dcb8);c.drawRect(-221,64+j*7,221,67+j*7,p);
+            }
+            c.save();c.translate(129,108);c.rotate(-16);
+            p.setColor(0x57000000);c.drawRoundRect(-37,-16,39,19,3,3,p);
+            p.setColor(0xfffdf1df);c.drawRoundRect(-38,-18,38,17,3,3,p);
+            p.setColor(0xff292123);text(c,"Rp 3.500",0,5,14,61,Typeface.MONOSPACE);c.restore();
+        }
+        if(i==16){
+            p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(14);
+            int[] colors={0xffc23e19,0xfff3851b,0xffffbc2a,0xff007780};
+            for(int j=0;j<4;j++){
+                float r=56+15*j;
+                Path stripe=new Path();
+                stripe.moveTo(-83-r,-215);stripe.lineTo(-83-r,19);
+                stripe.arcTo(-83-r,19-r,-83+r,19+r,180,-90,false);
+                stripe.lineTo(230,19+r);
+                p.setColor(colors[j]);c.drawPath(stripe,p);
+            }
+            p.setStyle(Paint.Style.FILL);
+        }
+        if(i==15){
+            for(int j=0;j<6;j++){
+                c.save();c.translate(new float[]{-141,-99,118,152,132,-169}[j],
+                        new float[]{60,31,-90,12,80,21}[j]);
+                c.rotate(47*j);
+                for(int k=0;k<(j==0?5:1);k++){
+                    p.setColor(0xcfffe0eb);c.drawOval(-7,-23,7,0,p);
+                    p.setColor(0xaaff8eaf);c.drawOval(-2,-13,2,0,p);
+                    c.rotate(72);
+                }
+                if(j==0){p.setColor(0xffffcf68);c.drawCircle(0,0,4,p);}
+                c.restore();
+            }
+        }
+        p.setColor(lightInk(i)?0xe2edeae4:0xde16161c);
+        float x=i==16?-106:-151;
+        float width=i==16?46:65;
+        text(c,"CD-R",x,-24,20,width,Typeface.DEFAULT_BOLD);
+        text(c,"700 MB",x,-5,13,width*.88f,Typeface.DEFAULT_BOLD);
+        text(c,"80 min",x,11,13,width*.82f,Typeface.DEFAULT);
+        if(i!=16){
+            text(c,"COMPACT",155,40,8,44,Typeface.DEFAULT_BOLD);
+            text(c,"disc",155,59,22,45,Typeface.DEFAULT_BOLD);
+            text(c,"Recordable",155,69,8,45,Typeface.DEFAULT);
+        }
+    }
     void draw(Canvas c,int style) {
         c.save();c.rotate(-12);
-        switch(style){
+        if(style>=6)spectrum(c,255,FINISHES[style-6]);
+        else switch(style){
             case 0:
                 spectrum(c,255,0xff473f48,0xff723e44,0xffed4554,0xffff951d,0xfffff483,
                     0xff8cffe1,0xff15cfff,0xff2471ff,0xff393d95,0xff242443,0xff585779,
@@ -46,7 +115,7 @@ final class DiscSurface {
                 spectrum(c,style==2?158:70,0xff767878,0xffced4cc,0xfffffefa,0xffb0a399,
                     0xff969698,0xfff4fafb,0xffdadadb,0xff848181);
         }
-        spectrum(c,new int[]{45,63,121,49,35,15}[style],
+        spectrum(c,new int[]{45,63,121,49,35,15,155,54,132,96,115,79,4,198,35,93,0,55}[style],
             0x00000000,0x00ff6282,0x88ff6282,0xccfff78d,0xaa70ffe3,0x7778a4ff,0x0078a4ff,
             0x00ffffff,0x00ffffff,0x99ffffff,0x00ffffff,0x00ffffff,0x00ffffff,0x00ffffff,
             0x0078a4ff,0x8878a4ff,0xbb62ffe7,0xbbff70c2,0x00ff70c2,0x00000000);
@@ -63,6 +132,7 @@ final class DiscSurface {
             else {c.drawCircle(0,0,211,p);c.drawCircle(0,0,215,p);}
         }
         p.setStyle(Paint.Style.FILL);
+        if(style>=6){newPrint(c,style);return;}
         p.setColor(style==4?0xffdedad8:0xff17151a);
         Typeface serif=Typeface.create("serif",Typeface.BOLD);
         Typeface italic=Typeface.create("serif",Typeface.BOLD_ITALIC);

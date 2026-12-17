@@ -333,14 +333,24 @@ public class Main extends Activity{
   float speed=prefs.getInt("rpm",20)/10f;
   boolean wide,leftTouch;
   Labels labels;
-  final String[] modes={"Acak • A–F","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition"};
+  Song labelSong;
+  final ArrayList<Integer> bag=new ArrayList<>();
+  int nextStyle(){
+   if(bag.isEmpty()){
+    for(int i=0;i<modes.length-2;i++)bag.add(i);
+    Collections.shuffle(bag,shuffle);
+   }
+   if(bag.size()>1&&bag.get(0)==style)Collections.swap(bag,0,1);
+   return bag.remove(0);
+  }
+  final String[] modes={"Acak • A–R","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition","G • Ocean Blue","H • Cherry Red","I • Frosted White","J • Emerald Green","K • Lavender","L • Carbon Black","M • Vintage Orange","N • Crystal Clear","O • Midnight Blue","P • Sakura Pink","Q • Retro Stripe","R • Platinum"};
   void options(){
    LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
    int pad=(int)(22*getResources().getDisplayMetrics().density);
    body.setPadding(pad,pad/2,pad,pad/2);
    Button choice=new Button(Main.this);choice.setText(modes[mode]);body.addView(choice);
    choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,mode,(dlg,n)->{
-    mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
+    bag.clear();mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
     shown=-1;printedSong=null;invalidate();dlg.dismiss();
    }).show());
    for(String key:new String[]{"marker","number"}){
@@ -374,7 +384,7 @@ public class Main extends Activity{
     else if(i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.7").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.12.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -416,7 +426,8 @@ public class Main extends Activity{
    Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);c.clipPath(edge);
    if(mode!=1&&song!=null){
     if(labels==null)labels=new Labels(getAssets());
-    labels.draw(c,style,song.artist,song.title,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
+    if(labelSong!=song){labels.next();labelSong=song;}
+    labels.draw(c,style,song.artist,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
     finishDisc(c);return;
    }
    shade(-128,128,0xfff7e7d2,0xffb4c1ce);
@@ -488,7 +499,7 @@ public class Main extends Activity{
    Song s=songs.isEmpty()?null:songs.get(index);
    if(s!=null&&shown!=index){
     shown=index;cover=null;angle=0;
-    if(mode!=1)style=mode>=2?mode-2:style<0?shuffle.nextInt(6):(style+1+shuffle.nextInt(5))%6;
+    if(mode!=1)style=mode>=2?mode-2:nextStyle();
     if(mode==1)    new Thread(()->{try{Bitmap b=getContentResolver().loadThumbnail(s.uri,new Size(800,800),null);
      Bitmap art=b.getConfig()==Bitmap.Config.HARDWARE?b.copy(Bitmap.Config.ARGB_8888,false):b;
      post(()->{if(!songs.isEmpty()&&songs.get(index)==s){cover=art;invalidate();}});}catch(Exception ignored){}}).start();
