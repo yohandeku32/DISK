@@ -188,7 +188,7 @@ final class Swiss {
   extra=landscape?112:h/unit-640;
   c.save();c.translate(left,top);c.scale(unit,unit);
   float bottom=268+extra*(landscape?1:.58f);
-  text("DISK",18,34,28,bold,90);text("SWISS AUDIO",130,31,14,mono,145);
+  text("DISK",18,34,28,bold,90);
   for(int i=0;i<3;i++){
    int y=18+7*i,x=i==1?324:335;
    line(318,y,342,y,1.5f,fg);dot(x,y,3,fg);dot(x,y,1.5f,bg);
