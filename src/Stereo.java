@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import com.arthenica.ffmpegkit.FFmpegKit;
+import com.arthenica.ffmpegkit.FFmpegKitConfig;
 import com.arthenica.ffmpegkit.ReturnCode;
 import java.io.*;
 import java.util.concurrent.Executors;
@@ -56,13 +57,13 @@ final class Stereo {
   return (int)Math.max(0,Math.min(15,Math.ceil((db+54)*15/54)));
  }
  private int[] decode(Uri uri,int chunk){
-  try(ParcelFileDescriptor in=app.getContentResolver().openFileDescriptor(uri,"r")){
-   if(in==null)return null;
+  try{
+   String input=FFmpegKitConfig.getSafParameterForRead(app,uri);
    ParcelFileDescriptor[] pipe=ParcelFileDescriptor.createPipe();
    try(InputStream stream=new BufferedInputStream(new ParcelFileDescriptor.AutoCloseInputStream(pipe[0]));
        ParcelFileDescriptor out=pipe[1]){
-    String[] args={"-nostdin","-v","error","-y","-protocol_whitelist","file,pipe","-ss",Integer.toString(chunk*12),
-     "-i","/proc/self/fd/"+in.getFd(),"-t","12","-map","0:a:0","-vn","-ac","2","-ar","48000","-f","s16le","/proc/self/fd/"+out.getFd()};
+    String[] args={"-nostdin","-v","error","-y","-protocol_whitelist","saf,file,pipe","-ss",Integer.toString(chunk*12),
+     "-i",input,"-t","12","-map","0:a:0","-vn","-ac","2","-ar","48000","-f","s16le","pipe:"+out.getFd()};
     FFmpegKit.executeWithArgumentsAsync(args,session->{
      try{out.close();}catch(IOException ignored){}
      if(!ReturnCode.isSuccess(session.getReturnCode()))android.util.Log.w("Stereo","Audio analysis unavailable");
