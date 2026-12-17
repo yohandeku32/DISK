@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.9.0.txt']
+    paths: ['release-0.10.0.txt']
 permissions:
   contents: read
 jobs:
@@ -32,15 +32,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.9.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.9.0.apk
-          aapt dump badging DISK-0.9.0.apk | head -8
-          sha256sum DISK-0.9.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.10.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.10.0.apk
+          aapt dump badging DISK-0.10.0.apk | head -8
+          sha256sum DISK-0.10.0.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.9.0.apk
+            DISK-0.10.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -57,6 +57,7 @@ jobs:
           ff=$(python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())")
           "$ff" -f lavfi -i 'aevalsrc=0.35*sin(2*PI*400*t)|0:s=48000:d=60' -ac 2 -ar 48000 -metadata title=AlphaALAC -c:a alac AlphaALAC.m4a
           "$ff" -f lavfi -i 'aevalsrc=0|0.35*sin(2*PI*500*t):s=96000:d=60' -ac 2 -ar 96000 -sample_fmt s32 -metadata title=BetaFLAC -c:a flac BetaFLAC.flac
+          "$ff" -f lavfi -i sine=frequency=880:duration=30 -metadata title=Gamma -c:a flac Gamma.flac
           cat > check.py <<'EOF'
           from PIL import Image
           import sys
@@ -72,11 +73,11 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.9.0.apk
+          adb install -g DISK-0.10.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
-          for f in AlphaALAC.m4a BetaFLAC.flac; do
+          for f in AlphaALAC.m4a BetaFLAC.flac Gamma.flac; do
             adb push "$f" /sdcard/Music/
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$f
           done
@@ -87,11 +88,19 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
           adb exec-out screencap -p > initial.png
-          adb shell input tap 540 660
+          adb shell input swipe 540 1585 540 1585 3500 &
+          hold=$!
+          sleep 1
+          adb exec-out screencap -p > pressed.png
+          wait "$hold"
+          python - <<'PY'
+          from PIL import Image,ImageChops,ImageStat
+          diff=ImageChops.difference(Image.open('initial.png').convert('L'),Image.open('pressed.png').convert('L'))
+          a,b,c=[ImageStat.Stat(diff.crop((x-85,1540,x+85,1630))).mean[0] for x in (314,540,766)]
+          print("Rocker press differences",a,b,c)
+          assert b>max(a,c)+3
+          PY
           sleep 4
-          if ! adb shell dumpsys media_session | grep -q id.deku.disk; then
-            adb shell input tap 540 740
-          fi
           adb shell dumpsys activity activities | grep -E 'Resumed|id.deku' | head -15 || true
           adb logcat -d | grep -Ei 'disk|fatal|vlc' | tail -35 || true
           for title in AlphaALAC BetaFLAC; do
@@ -103,11 +112,13 @@ jobs:
             grep -Eq 'state=(3|PLAYING)' session.txt
             adb exec-out screencap -p > "$title.png"
             python check.py "$title"
-            adb shell input tap 540 660
+            adb shell input tap 540 1585
             sleep 2
             adb shell dumpsys media_session | grep -E 'state=(2|PAUSED).*position=[1-9][0-9]{2,}'
-            adb shell cmd media_session dispatch next
+            if [ "$title" = AlphaALAC ]; then adb shell input tap 766 1585; else adb shell input tap 314 1585; fi
           done
+          sleep 4
+          adb shell dumpsys media_session | grep "description=AlphaALAC"
           cat > gear.py <<'GEAR'
           from PIL import Image
           im=Image.open('BetaFLAC.png').convert('L')
@@ -153,4 +164,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.9.0 || gh release create v0.9.0 DISK-0.9.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.9.0 · Classic' --notes 'Tema penggemar independen, tidak berafiliasi dengan Sony. Casing klasik, panel lebih renggang dan tombol pengaturan baru. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.10.0 || gh release create v0.10.0 DISK-0.10.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.10.0 · Rocker' --notes 'Kontrol Rocker hitam, efek tekan individual dan getaran ringan. Tema penggemar independen, tidak berafiliasi dengan Sony. Casing klasik, panel lebih renggang dan tombol pengaturan baru. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
