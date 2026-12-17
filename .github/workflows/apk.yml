@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.11.3.txt']
+    paths: ['release-0.11.4.txt']
 permissions:
   contents: read
 jobs:
@@ -49,15 +49,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.3.apk aligned.apk
-          apksigner verify --verbose DISK-0.11.3.apk
-          aapt dump badging DISK-0.11.3.apk | head -8
-          sha256sum DISK-0.11.3.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.4.apk aligned.apk
+          apksigner verify --verbose DISK-0.11.4.apk
+          aapt dump badging DISK-0.11.4.apk | head -8
+          sha256sum DISK-0.11.4.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.11.3.apk
+            DISK-0.11.4.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -90,7 +90,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.11.3.apk
+          adb install -g DISK-0.11.4.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -190,10 +190,12 @@ jobs:
               box=tuple(round(v) for v in rect)
               diff=ImageChops.difference(frames[0].crop(box),frame.crop(box))
               return max(ImageStat.Stat(diff).mean)
-          hub=[delta(im,(x-29*s,y-29*s,x+29*s,y+29*s)) for im in frames[1:]]
+          hub=[delta(im,(x-16*s,y-16*s,x+16*s,y+16*s)) for im in frames[1:]]
           face=[delta(im,(x-58*s,y-102*s,x+58*s,y-53*s)) for im in frames[1:]]
           print("5x hub and surface deltas",hub,face)
-          assert max(hub)<1 and max(face)>2
+          marks=[delta(im,(x-32*s,y-32*s,x+32*s,y+32*s)) for im in frames[1:]]
+          print("Matrix ring motion",marks)
+          assert max(hub)<1 and max(face)>2 and max(marks)>2
           PY
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 1
@@ -249,4 +251,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.11.3 || gh release create v0.11.3 DISK-0.11.3.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.3 · Concentric' --notes 'Permukaan CD 2048 × 2048, hologram radial dan poros stabil. Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.11.4 || gh release create v0.11.4 DISK-0.11.4.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.4 · Matrix Ring' --notes 'Nomor seri acak dan barcode ikut berputar dengan CD, pusat tetap stabil. Permukaan CD 2048 × 2048, hologram radial dan poros stabil. Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

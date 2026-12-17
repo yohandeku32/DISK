@@ -370,7 +370,7 @@ public class Main extends Activity{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.3").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.4").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -431,6 +431,34 @@ public class Main extends Activity{
    }
    finishDisc(c);
   }
+  final Bitmap matrixMark=Bitmap.createBitmap(544,544,Bitmap.Config.ARGB_8888);
+  final RectF markBox=new RectF(-34,-34,34,34);
+  final Random serials=new Random();
+  Song markedSong;
+  void engrave(Song song){
+   markedSong=song;
+   matrixMark.eraseColor(0);
+   Canvas c=new Canvas(matrixMark);
+   c.translate(272,272);c.scale(8,8);
+   Paint type=new Paint(7);
+   type.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));
+   type.setTextSize(5.6f);type.setLetterSpacing(.08f);
+   type.setColor(0xff303034);
+   String code=String.format(Locale.US,"D%d%c-%04d • %02d",serials.nextInt(10),
+     'A'+serials.nextInt(26),serials.nextInt(10000),serials.nextInt(100));
+   Path arc=new Path();arc.addArc(new RectF(-27,-27,27,27),180,180);
+   c.drawTextOnPath(code,arc,(27*(float)Math.PI-type.measureText(code))/2,0,type);
+   c.rotate(22);
+   for(int i=0;i<19;i++){
+    float width=serials.nextBoolean()?.67f:1.19f;
+    c.drawRect(25.5f,0,31.2f,width,type);
+    c.rotate(3.25f);
+   }
+   c.rotate(6);
+   type.setStyle(Paint.Style.STROKE);type.setStrokeWidth(.55f);
+   c.drawRect(26,-2,30,2,type);
+   type.setStyle(Paint.Style.FILL);c.drawRect(27.1f,-.9f,28.9f,.9f,type);
+  }
   Bitmap spindle;
   final RectF spindleBox=new RectF(-46,-46,46,46);
   void makeSpindle(){
@@ -444,15 +472,6 @@ public class Main extends Activity{
    rim(c,34.8f,0xffd9dada,0xffffffff,0xff696a69,0xffe6e6e6,0xff919297,0xffffffff,0xffd9dada);
    shade(-33,33,0xffdedddd,0xfffafaf8,0xffe6e6e5);circle(c,0,0,33,white);finishPaint();
    circle(c,0,0,28.8f,0x0c515454);circle(c,0,0,26.5f,0x60ffffff);
-   Paint micro=new Paint(7);micro.setColor(0xff686869);micro.setTextSize(2);micro.setLetterSpacing(.09f);
-   Path track=new Path();track.addArc(new RectF(-27,-27,27,27),207,155);
-   c.drawTextOnPath("DISK    •    DIGITAL AUDIO    /    006",track,7,0,micro);
-   Random bars=new Random(68);
-   c.save();c.rotate(10);
-   for(int j=0;j<90;j++){
-    if(j<49||j>55)box(c,26.3f,0,3.1f,.12f+bars.nextFloat()*.28f,0,bars.nextBoolean()?0x78666463:0x42525252);
-    c.rotate(1.16f);
-   }c.restore();
    circle(c,0,0,20.6f,0xffdadbd7);circle(c,0,0,19.5f,0xffe2e1dc);
    rim(c,17.6f,0xff7d7c78,0xffc3c4c3,0xff686967,0xffbebeb9,0xff7d7c78);
    circle(c,0,0,16.4f,0xff555557);circle(c,0,0,15.4f,0xff17171a);
@@ -484,6 +503,10 @@ public class Main extends Activity{
    c.drawCircle(0,0,128,sheen);
    if(spindle==null)makeSpindle();
    p.setColor(white);c.drawBitmap(spindle,null,spindleBox,p);
+   if(s!=null){
+    if(markedSong!=s)engrave(s);
+    c.save();c.rotate(angle);c.drawBitmap(matrixMark,null,markBox,p);c.restore();
+   }
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
    if(wide)c.translate(320,-335);
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
