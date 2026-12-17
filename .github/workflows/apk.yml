@@ -27,6 +27,8 @@ jobs:
           for abi in arm64-v8a armeabi-v7a x86_64; do
             unzip -t aligned.apk "lib/$abi/libvlc.so"
           done
+          unzip -p aligned.apk lib/x86_64/libc++_shared.so > runtime.so
+          nm -D runtime.so | grep '_ZTTNSt6__ndk118basic_stringstream'
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
@@ -94,7 +96,7 @@ jobs:
             sleep 6
             adb shell dumpsys media_session > session.txt
             grep -Ei 'id.deku|state=|description=|metadata:' session.txt
-            adb logcat -d | grep -E 'AndroidRuntime|VLC|libvlc' | tail -20 || true
+            adb logcat -d | grep -Ei 'AndroidRuntime|VLC|libvlc|ffmpeg|Stereo|avcodec' | tail -40 || true
             grep -q "$title" session.txt
             grep -Eq 'state=(3|PLAYING)' session.txt
             adb exec-out screencap -p > "$title.png"
