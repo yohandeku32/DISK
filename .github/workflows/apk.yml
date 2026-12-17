@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.6.0.txt']
+    paths: ['release-0.7.0.txt']
 permissions:
   contents: read
 jobs:
@@ -10,31 +10,30 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
       - name: Build and verify
         run: |
           set -eu
-          sdk="$ANDROID_HOME/platforms/android-35/android.jar"
           export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
-          mkdir classes dex
-          aapt2 compile --dir res -o res.zip
-          aapt2 link -I "$sdk" --manifest AndroidManifest.xml -o base.apk res.zip
-          javac --release 8 -classpath "$sdk" -d classes src/*.java
-          jar cf app.jar -C classes .
-          d8 --lib "$sdk" --min-api 29 --output dex app.jar
-          (cd dex && zip ../base.apk classes.dex)
-          zipalign -f 4 base.apk aligned.apk
+          gradle assembleRelease --no-daemon
+          cp build/outputs/apk/release/*-unsigned.apk aligned.apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -t aligned.apk "lib/$abi/libvlc.so"
+          done
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.6.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.6.0.apk
-          aapt dump badging DISK-0.6.0.apk | head -8
-          sha256sum DISK-0.6.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.7.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.7.0.apk
+          aapt dump badging DISK-0.7.0.apk | head -8
+          sha256sum DISK-0.7.0.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.6.0.apk
+            DISK-0.7.0.apk
             SHA256SUMS
   publish:
     needs: build
@@ -50,4 +49,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.6.0 || gh release create v0.6.0 DISK-0.6.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.6.0 · Backlit LCD' --notes 'LCD dengan cahaya latar dan refleksi kaca. Cincin tengah CD baru dengan detail mikro. Kunci uji berbeda. Hapus versi lama sebelum instal. Favorit lokal akan terhapus.'
+          gh release view v0.7.0 || gh release create v0.7.0 DISK-0.7.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.7.0 · Onyx' --notes 'Tekstur piringan baru, tampilan lebih besar, pemutar LibVLC 3.6.5, pemindaian FLAC dan M4A. Kunci uji berbeda. Hapus versi lama sebelum instal. Favorit lokal akan terhapus. LibVLC LGPL: https://code.videolan.org/videolan/vlc-android'
