@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.11.2.txt']
+    paths: ['release-0.11.3.txt']
 permissions:
   contents: read
 jobs:
@@ -49,15 +49,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.2.apk aligned.apk
-          apksigner verify --verbose DISK-0.11.2.apk
-          aapt dump badging DISK-0.11.2.apk | head -8
-          sha256sum DISK-0.11.2.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.3.apk aligned.apk
+          apksigner verify --verbose DISK-0.11.3.apk
+          aapt dump badging DISK-0.11.3.apk | head -8
+          sha256sum DISK-0.11.3.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.11.2.apk
+            DISK-0.11.3.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -90,7 +90,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.11.2.apk
+          adb install -g DISK-0.11.3.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -153,7 +153,48 @@ jobs:
           echo "Settings opened"
           adb exec-out screencap -p > Settings.png
           python -c "assert float(open('BetaFLAC.row').read())-float(open('AlphaALAC.row').read())>20"
+          cat > locate.py <<'PY'
+          import re,sys,xml.etree.ElementTree as ET
+          nodes=ET.parse('ui.xml').iter('node')
+          for node in nodes:
+              if sys.argv[1] in (node.get('text'),node.get('class')):
+                  l,t,r,b=map(int,re.findall(r'\d+',node.get('bounds')))
+                  print((l+r)//2,(t+b)//2,r)
+                  break
+          else: raise RuntimeError(sys.argv[1])
+          PY
+          adb pull /sdcard/menu.xml ui.xml
+          read x y z < <(python locate.py 'Piringan CD dan rotasi')
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb shell uiautomator dump /sdcard/rate.xml
+          adb pull /sdcard/rate.xml ui.xml
+          read x y z < <(python locate.py android.widget.SeekBar)
+          adb shell input swipe "$x" "$y" "$((z-3))" "$y" 480
+          sleep 1
+          adb shell uiautomator dump /sdcard/rate.xml
+          adb shell cat /sdcard/rate.xml | grep -E 'Rotasi CD +5[.,]0'
           adb shell input keyevent BACK
+          sleep 1
+          for n in 1 2 3 4; do
+            adb exec-out screencap -p > "Spin$n.png"
+            sleep .29
+          done
+          python - <<'PY'
+          from PIL import Image,ImageChops,ImageStat
+          frames=[Image.open('Spin%d.png'%i).convert('RGB') for i in range(1,5)]
+          w,h=frames[0].size
+          s=min(w/340,h/704)
+          x,y=w/2,h/2-134*s
+          def delta(frame,rect):
+              box=tuple(round(v) for v in rect)
+              diff=ImageChops.difference(frames[0].crop(box),frame.crop(box))
+              return max(ImageStat.Stat(diff).mean)
+          hub=[delta(im,(x-29*s,y-29*s,x+29*s,y+29*s)) for im in frames[1:]]
+          face=[delta(im,(x-58*s,y-102*s,x+58*s,y-53*s)) for im in frames[1:]]
+          print("5x hub and surface deltas",hub,face)
+          assert max(hub)<1 and max(face)>2
+          PY
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 1
           sleep 4
@@ -208,4 +249,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.11.2 || gh release create v0.11.2 DISK-0.11.2.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.2 · Mixtape Fit' --notes 'Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.11.3 || gh release create v0.11.3 DISK-0.11.3.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.3 · Concentric' --notes 'Permukaan CD 2048 × 2048, hologram radial dan poros stabil. Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

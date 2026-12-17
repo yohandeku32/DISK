@@ -2,21 +2,17 @@ package id.deku.disk;
 
 import android.content.res.AssetManager;
 import android.graphics.*;
-import android.text.TextUtils;
-import java.io.*;
+
+
 import java.util.*;
 
 final class Labels {
-    private final Bitmap sheet;
+    private final DiscSurface surface=new DiscSurface();
     private final Typeface marker,pen;
     private final Paint ink=new Paint(7);
     private final Random rng=new Random();
-    private static final int[][] CENTERS={{262,236,217},{751,237,218},{262,734,216},{747,734,216},{261,1235,218},{744,1235,217}};
 
     Labels(AssetManager assets){
-        try(InputStream stream=assets.open("discs.webp")){
-            sheet=BitmapFactory.decodeStream(stream);
-        }catch(IOException e){throw new IllegalStateException(e);}
         marker=Typeface.createFromAsset(assets,"PermanentMarker-Regular.ttf");
         pen=Typeface.createFromAsset(assets,"Kalam-Bold.ttf");
         ink.setTextAlign(Paint.Align.CENTER);
@@ -72,9 +68,8 @@ final class Labels {
     }
 
     void draw(Canvas c,int i,String artist,String title,boolean handwriting,boolean numbers){
-        int[] m=CENTERS[i];int a=m[0],b=m[1],r=m[2];
         c.save();c.scale(128f/220,128f/220);
-        c.drawBitmap(sheet,new Rect(a-r,b-r,a+r,b+r),new RectF(-220,-220,220,220),new Paint(7));
+        surface.draw(c,i);
         if(handwriting){
             String author=DiscText.first(clean(artist,"DISK")),song=DiscText.shortTitle(clean(title,"Untitled"),false);
             String track=String.format(Locale.US,"%02d",1+rng.nextInt(99));
@@ -93,7 +88,7 @@ final class Labels {
                     if(numbers)write(c,"#"+track,111,96,38,85,0,-13);
                     break;
                 case 3:
-                    write(c,author,0,94,37,272,0,0);
+                    write(c,author,0,94,30,272,0,0);
                     writeSong(c,song,0,126,37,245,0,0);
                     if(numbers)write(c,"Track "+track,0,159,36,210,0,1);
                     break;
@@ -103,7 +98,7 @@ final class Labels {
                     star(c,126,94);
                     break;
                 case 5:
-                    write(c,author,0,110,40,250,0,-2);
+                    write(c,author,0,114,34,250,0,-2);
                     writeSong(c,song,0,152,45,238,0,-4);
                     line(c,0,170,63);
                     break;

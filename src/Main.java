@@ -341,13 +341,13 @@ public class Main extends Activity{
    Button choice=new Button(Main.this);choice.setText(modes[mode]);body.addView(choice);
    choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,mode,(dlg,n)->{
     mode=n;choice.setText(modes[n]);prefs.edit().putInt("discMode",n).apply();
-    shown=-1;printedSong=null;printed=null;invalidate();dlg.dismiss();
+    shown=-1;printedSong=null;invalidate();dlg.dismiss();
    }).show());
    for(String key:new String[]{"marker","number"}){
     CheckBox check=new CheckBox(Main.this);
     check.setText(key.equals("marker")?"Tulisan spidol":"Nomor acak • B dan D");
     check.setChecked(prefs.getBoolean(key,true));
-    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;printed=null;invalidate();});
+    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(key,on).apply();printedSong=null;invalidate();});
     body.addView(check);
    }
    TextView rate=new TextView(Main.this);body.addView(rate);
@@ -370,7 +370,7 @@ public class Main extends Activity{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.3").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -402,13 +402,13 @@ public class Main extends Activity{
     c.drawArc(-r,-r,r,r,noise.nextFloat()*360,2+noise.nextFloat()*14,false,hair);
    }
    if(sheen.getShader()==null) sheen.setShader(new SweepGradient(0,0,
-    new int[]{0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0,0x0bffffff,0,0x1baecaff,0x39ffffff,0x18ffe0ab,0,0},
-    new float[]{0,.09f,.14f,.16f,.18f,.21f,.42f,.45f,.51f,.61f,.65f,.68f,.72f,1}));
+    new int[]{0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0,0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0},
+    new float[]{0,.09f,.14f,.16f,.18f,.21f,.42f,.45f,.51f,.64f,.66f,.68f,.71f,1}));
   }
   void printDisc(Song song){
-   if(printed==null)printed=Bitmap.createBitmap(900,900,Bitmap.Config.ARGB_8888);
-   printed.eraseColor(0);printedSong=song;source=cover;
-   Canvas c=new Canvas(printed);c.translate(450,450);c.scale(900f/256,900f/256);
+   if(printed==null)printed=Bitmap.createBitmap(2048,2048,Bitmap.Config.ARGB_8888);
+   printed.eraseColor(0);printed.setHasMipMap(true);printedSong=song;source=cover;
+   Canvas c=new Canvas(printed);c.translate(1024,1024);c.scale(8,8);
    Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);c.clipPath(edge);
    if(mode!=1&&song!=null){
     if(labels==null)labels=new Labels(getAssets());
@@ -430,6 +430,12 @@ public class Main extends Activity{
     }
    }
    finishDisc(c);
+  }
+  Bitmap spindle;
+  final RectF spindleBox=new RectF(-46,-46,46,46);
+  void makeSpindle(){
+   spindle=Bitmap.createBitmap(736,736,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(spindle);c.translate(368,368);c.scale(8,8);
    // Reference radii 125, 101, 94, 58, 49 and 40 on a 362 px disc.
    rim(c,44.2f,0xff161014,0xff302111,0xff090910,0xff062635,0xff04071a,0xff171020,0xff07080a,0xff161014);
    circle(c,0,0,42,0x49000000);
@@ -473,7 +479,11 @@ public class Main extends Activity{
    c.save();c.rotate(angle);
    if(printed==null||printedSong!=s||source!=cover)printDisc(s);
    p.setColor(white);c.drawBitmap(printed,null,face,p);
-   c.restore();c.drawCircle(0,0,127,sheen);
+   c.restore();
+   // The lens highlights and spindle use the same origin as the rotating print.
+   c.drawCircle(0,0,128,sheen);
+   if(spindle==null)makeSpindle();
+   p.setColor(white);c.drawBitmap(spindle,null,spindleBox,p);
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
    if(wide)c.translate(320,-335);
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
