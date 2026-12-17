@@ -374,7 +374,7 @@ public class Main extends Activity{
     else if(i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.6").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.7").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -465,8 +465,13 @@ public class Main extends Activity{
   Bitmap makeSpindle(){
    Bitmap spindle=Bitmap.createBitmap(736,736,Bitmap.Config.ARGB_8888);
    Canvas c=new Canvas(spindle);c.translate(368,368);c.scale(8,8);
-   circle(c,0,0,45,Color.BLACK);
-   circle(c,0,0,35.5f,0xff474749);
+   // Let the rotating print supply the ring color, including album art.
+   // A stationary, feathered shadow gives depth without a solid band.
+   p.setShader(new RadialGradient(0,0,46,
+     new int[]{0x42000000,0x42000000,0x29000000,0x20000000,0x16000000,0x00000000},
+     new float[]{0f,35f/46,37f/46,40f/46,43f/46,1f},Shader.TileMode.CLAMP));
+   circle(c,0,0,46,white);finishPaint();
+   circle(c,0,0,35.5f,0x44888888);
    shade(-35,35,0xffcececf,0xfffafaf9,0xffd3d3d4);
    circle(c,0,0,34.8f,white);finishPaint();
    circle(c,0,0,21,0x55000000);circle(c,0,0,20.5f,0xffe2e1dc);
