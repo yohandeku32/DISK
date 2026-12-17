@@ -333,7 +333,6 @@ public class Main extends Activity{
   float speed=prefs.getInt("rpm",20)/10f;
   boolean wide,leftTouch;
   Labels labels;
-  final RectF smallFace=new RectF(-113,-113,113,113);
   final String[] modes={"Acak • A–F","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition"};
   void options(){
    LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
@@ -371,7 +370,7 @@ public class Main extends Activity{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -471,11 +470,10 @@ public class Main extends Activity{
    c.save();c.translate(180,DISC_Y);
    if(shell==null)hardware();
    p.setColor(white);c.drawBitmap(shell,null,bounds,p);
-   boolean classic=mode!=1&&s!=null;
-   c.save();if(classic)c.translate(0,-17);c.rotate(angle);
+   c.save();c.rotate(angle);
    if(printed==null||printedSong!=s||source!=cover)printDisc(s);
-   p.setColor(white);c.drawBitmap(printed,null,classic?smallFace:face,p);
-   c.restore();c.drawCircle(0,classic?-17:0,classic?112:127,sheen);
+   p.setColor(white);c.drawBitmap(printed,null,face,p);
+   c.restore();c.drawCircle(0,0,127,sheen);
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
    if(wide)c.translate(320,-335);
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;

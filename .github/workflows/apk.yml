@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.11.0.txt']
+    paths: ['release-0.11.1.txt']
 permissions:
   contents: read
 jobs:
@@ -32,15 +32,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.11.0.apk
-          aapt dump badging DISK-0.11.0.apk | head -8
-          sha256sum DISK-0.11.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.11.1.apk
+          aapt dump badging DISK-0.11.1.apk | head -8
+          sha256sum DISK-0.11.1.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.11.0.apk
+            DISK-0.11.1.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -73,7 +73,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.11.0.apk
+          adb install -g DISK-0.11.1.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -147,6 +147,19 @@ jobs:
           w,h=im.size
           assert w>h and all(im.crop((x,0,x+w//2,h)).getextrema()[1]>150 for x in [0,w//2])
           PY
+          python - <<'PY'
+          from PIL import Image
+          for file in ['initial.png','AlphaALAC.png','BetaFLAC.png','Landscape.png']:
+              im=Image.open(file).convert('RGB')
+              w,h=im.size
+              wide=w>h
+              scale=min(w/680,h/340) if wide else min(w/340,h/704)
+              cx=w/2-(160*scale if wide else 0)
+              cy=h/2-(0 if wide else 134*scale)
+              for sign in [-1,1]:
+                  pixels=[max(im.getpixel((round(cx+sign*dx*scale),round(cy+dy*scale)))) for dx in range(108,115) for dy in range(45,54)]
+                  assert sum(v>36 for v in pixels)>len(pixels)*.35,(file,sign,pixels)
+          PY
           adb shell input tap 1646 625
           sleep 2
           adb shell dumpsys media_session | grep "description=BetaFLAC"
@@ -178,4 +191,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.11.0 || gh release create v0.11.0 DISK-0.11.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.0 · Mixtape' --notes 'Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.11.1 || gh release create v0.11.1 DISK-0.11.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.1 · Mixtape Fit' --notes 'Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
