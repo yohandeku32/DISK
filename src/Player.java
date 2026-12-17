@@ -15,7 +15,17 @@ public class Player extends Service {
  static List<Song> songs=new ArrayList<>();
  static int index;
  static Player live;
- MediaPlayer mp;
+ org.videolan.libvlc.LibVLC engine;
+ org.videolan.libvlc.MediaPlayer mp;
+ ParcelFileDescriptor fd;
+ boolean active,wanted;
+ int duration(){return ready?(int)Math.max(0,mp.getLength()):0;}
+ int position(){return ready?(int)Math.max(0,mp.getTime()):0;}
+ void closeTrack(){
+  active=ready=wanted=false;
+  if(mp!=null){mp.setEventListener(null);mp.release();mp=null;}
+  if(fd!=null){try{fd.close();}catch(java.io.IOException ignored){}fd=null;}
+ }
  MediaSession session;
  AudioManager audio;
  AudioFocusRequest focus;
@@ -23,6 +33,7 @@ public class Player extends Service {
  BroadcastReceiver noisy=new BroadcastReceiver(){public void onReceive(Context c,Intent i){pause();}};
  public IBinder onBind(Intent i){return null;}
  public void onCreate(){
+  engine=new org.videolan.libvlc.LibVLC(this,new ArrayList<>(Arrays.asList("--no-video")));
   live=this;
   audio=getSystemService(AudioManager.class);
   focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN).setOnAudioFocusChangeListener(change->{
@@ -49,36 +60,56 @@ public class Player extends Service {
   else if(playing())pause();else play();
   return START_NOT_STICKY;
  }
- boolean playing(){return ready&&mp.isPlaying();}
+ boolean playing(){return active;}
  void open(int n){
-  ready=resume=false;
-  if(mp!=null)mp.release();
+  closeTrack();resume=false;
   index=Math.floorMod(n,songs.size());
-  mp=new MediaPlayer();
   update();
   try{
-   mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-   mp.setDataSource(this,songs.get(index).uri);
-   mp.setOnPreparedListener(p->{if(mp==p){ready=true;play();}});
-   mp.setOnCompletionListener(p->{if(p==mp)open(index+1);});
-   mp.setOnErrorListener((p,a,b)->{if(mp==p)fail();return true;});
-   mp.prepareAsync();
-  }catch(Exception e){fail();}
+   fd=getContentResolver().openFileDescriptor(songs.get(index).uri,"r");
+   if(fd==null)throw new java.io.IOException("Audio unavailable");
+   org.videolan.libvlc.MediaPlayer current=new org.videolan.libvlc.MediaPlayer(engine);
+   mp=current;
+   org.videolan.libvlc.Media track=new org.videolan.libvlc.Media(engine,fd.getFileDescriptor());
+   try{track.addOption(":no-video");current.setMedia(track);}finally{track.release();}
+   current.setEventListener(event->{
+    if(current!=mp)return;
+    switch(event.type){
+     case org.videolan.libvlc.MediaPlayer.Event.Playing:
+      ready=true;active=true;if(!wanted)current.pause();update();break;
+     case org.videolan.libvlc.MediaPlayer.Event.Paused:
+      active=false;update();break;
+     case org.videolan.libvlc.MediaPlayer.Event.LengthChanged:
+      if(ready)update();break;
+     case org.videolan.libvlc.MediaPlayer.Event.EndReached:
+      open(index+1);break;
+     case org.videolan.libvlc.MediaPlayer.Event.EncounteredError:
+      fail();break;
+    }
+   });
+   play();
+  }catch(Exception e){android.util.Log.e("DISK","Open audio",e);fail();}
  }
- void fail(){ready=false;android.widget.Toast.makeText(this,"Lagu tidak bisa diputar",0).show();stopSelf();}
- void play(){if(!ready)return;resume=false;if(audio.requestAudioFocus(focus)==1)mp.start();update();}
- void pause(){resume=false;if(playing()){mp.pause();update();}}
- void seek(int p){if(ready){mp.seekTo(p);update();}}
+ void fail(){closeTrack();android.widget.Toast.makeText(this,"Tidak dapat membaca audio. Periksa izin atau berkas lagu.",0).show();stopSelf();}
+ void play(){
+  if(mp==null)return;
+  resume=false;
+  if(audio.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED){wanted=true;mp.play();}
+  else android.widget.Toast.makeText(this,"Audio sedang digunakan aplikasi lain",0).show();
+  update();
+ }
+ void pause(){resume=false;wanted=false;if(mp!=null&&active){mp.pause();active=false;update();}}
+ void seek(int p){if(ready){mp.setTime(p);update();}}
  void update(){
   Song s=songs.get(index);
-  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,s.title).putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist).putLong(MediaMetadata.METADATA_KEY_DURATION,ready?mp.getDuration():0).build());
-  session.setPlaybackState(new PlaybackState.Builder().setActions(2|4|16|32|256|512).setState(playing()?3:ready?2:6,ready?mp.getCurrentPosition():0,playing()?1:0).build());
+  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,s.title).putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist).putLong(MediaMetadata.METADATA_KEY_DURATION,ready?duration():0).build());
+  session.setPlaybackState(new PlaybackState.Builder().setActions(2|4|16|32|256|512).setState(playing()?3:ready?2:6,ready?position():0,playing()?1:0).build());
   PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
   Notification note=new Notification.Builder(this,"disk").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(s.title).setContentText(s.artist).setContentIntent(pi).setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())).addAction(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Jeda":"Putar",PendingIntent.getService(this,0,new Intent(this,Player.class),PendingIntent.FLAG_IMMUTABLE)).build();
   startForeground(1,note);
  }
  public void onDestroy(){
   live=null;ready=false;unregisterReceiver(noisy);audio.abandonAudioFocusRequest(focus);
-  if(mp!=null)mp.release();session.release();super.onDestroy();
+  closeTrack();engine.release();session.release();super.onDestroy();
  }
 }
