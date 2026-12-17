@@ -364,13 +364,17 @@ public class Main extends Activity{
    ScrollView scroll=new ScrollView(Main.this);scroll.addView(body);
    new AlertDialog.Builder(Main.this).setTitle("Piringan CD").setView(scroll).setPositiveButton("Selesai",null).show();
   }
+  int backdrop=prefs.getInt("backdrop",Color.BLACK);
   void settings(){
-   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Info DISK"};
+   String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
    else if(i==3)options();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.5").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(i==4)new BackgroundPicker(Main.this,backdrop,
+     color->{backdrop=color;invalidate();},
+     color->prefs.edit().putInt("backdrop",color).apply());
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.11.6").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -431,51 +435,11 @@ public class Main extends Activity{
    }
    finishDisc(c);
   }
-  int batteryBars=-1;
-  final BroadcastReceiver batteryReceiver=new BroadcastReceiver(){
-   @Override public void onReceive(Context context,Intent event){
-    int level=event.getIntExtra(BatteryManager.EXTRA_LEVEL,-1);
-    int maximum=event.getIntExtra(BatteryManager.EXTRA_SCALE,0);
-    int bars=level<0||maximum<=0?-1:Math.min(5,(int)Math.ceil(5.0*level/maximum));
-    if(bars!=batteryBars){batteryBars=bars;invalidate();}
-   }
-  };
-  @Override protected void onAttachedToWindow(){
-   super.onAttachedToWindow();
-   Main.this.registerReceiver(batteryReceiver,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-  }
-  @Override protected void onDetachedFromWindow(){
-   Main.this.unregisterReceiver(batteryReceiver);
-   super.onDetachedFromWindow();
-  }
-  final Bitmap[] cells=new Bitmap[6];
-  final RectF cellBox=new RectF(0,0,48,23);
-  Bitmap drawCell(int count){
-   Bitmap b=Bitmap.createBitmap(288,138,Bitmap.Config.ARGB_8888);
-   Canvas c=new Canvas(b);c.scale(6,6);
-   shade(0,23,0xffaaa9aa,0xff464649,0xff111113,0xff353537);
-   box(c,0,0,48,23,4,white);finishPaint();
-   box(c,2,2,44,19,3,0xff111113);
-   shade(3,20,0xff64686a,0xffb9bcbe,0xffd4d6d6,0xffb4b8b9,0xff777a7c);
-   box(c,3,3,42,17,2,white);finishPaint();
-   box(c,7,6,32,11,1,ink);
-   box(c,39.6f,9,1.6f,5,.4f,ink);
-   box(c,8,7,30,9,.5f,0xffc6caca);
-   for(int j=0;j<5;j++)box(c,9+j*5.8f,8,4.8f,7,.25f,j<count?ink:0x15656b6d);
-   return b;
-  }
-  void battery(Canvas c){
-   if(batteryBars<0)return;
-   if(cells[batteryBars]==null)cells[batteryBars]=drawCell(batteryBars);
-   c.save();c.translate(wide?262:290,wide?400:29);
-   p.setColor(white);c.drawBitmap(cells[batteryBars],null,cellBox,p);c.restore();
-  }
   final Bitmap matrixMark=Bitmap.createBitmap(544,544,Bitmap.Config.ARGB_8888);
   final RectF markBox=new RectF(-34,-34,34,34);
   final Random serials=new Random();
   Song markedSong;
-  boolean rainbow,secondInPair;
-  final Bitmap[] hubs=new Bitmap[2];
+  Bitmap spindle;
   void engrave(Song song){
    markedSong=song;
    matrixMark.eraseColor(0);
@@ -483,44 +447,36 @@ public class Main extends Activity{
    c.translate(272,272);c.scale(8,8);
    Paint type=new Paint(7);
    type.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));
-   rainbow=secondInPair?!rainbow:serials.nextBoolean();
-   secondInPair=!secondInPair;
-   type.setTextSize(7.4f);type.setLetterSpacing(.054f);
+   type.setTextSize(4.8f);type.setLetterSpacing(.054f);
    String code=String.format(Locale.US,"%04d %04d",serials.nextInt(10000),serials.nextInt(10000));
-   Path arc=new Path();arc.addArc(new RectF(-24,-24,24,24),180,180);
-   float left=(24*(float)Math.PI-type.measureText(code))/2;
-   // Relief from opposite edge highlights, leaving the material visible inside.
-   type.setStyle(Paint.Style.STROKE);type.setStrokeWidth(.38f);
-   type.setColor(0xc4333439);c.drawTextOnPath(code,arc,left+.34f,.46f,type);
-   type.setColor(0xfaffffff);c.drawTextOnPath(code,arc,left-.16f,-.18f,type);
-   type.setStyle(Paint.Style.FILL);type.setColor(0x70ffffff);
+   Path arc=new Path();arc.addArc(new RectF(-26,-26,26,26),180,180);
+   float left=(26*(float)Math.PI-type.measureText(code))/2;
+   type.setColor(0xff252528);
    c.drawTextOnPath(code,arc,left,0,type);
+   c.rotate(19);
+   for(int i=0;i<21;i++){
+    float width=serials.nextBoolean()?.62f:1.18f;
+    c.drawRect(25.2f,0,30.6f,width,type);
+    c.rotate(3.25f);
+   }
   }
 
   final RectF spindleBox=new RectF(-46,-46,46,46);
-  Bitmap makeSpindle(boolean prism){
+  Bitmap makeSpindle(){
    Bitmap spindle=Bitmap.createBitmap(736,736,Bitmap.Config.ARGB_8888);
    Canvas c=new Canvas(spindle);c.translate(368,368);c.scale(8,8);
-   circle(c,0,0,45,0xff65666a);
-   if(prism)rim(c,44.6f,0xff90f3e4,0xff9caeff,0xffef9de2,0xfffce590,0xff8cf0dd,0xff87b3ff,0xfff4a8e1,0xffffeb93,0xff90f3e4);
-   else rim(c,44.6f,0xff777779,0xfffafafa,0xffa09e9e,0xffdededd,0xff78777a,0xfff4f3f3,0xffacaaae,0xffefefef,0xff777779);
-   p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(.18f);
-   for(int n=0;n<22;n++)circle(c,0,0,36.5f+n*.37f,n%2==0?0x52ffffff:0x35000000);
-   finishPaint();
-   rim(c,36,0xff666971,0xfffefeff,0xff55555e,0xffeeeeff,0xff83868c,0xffffffff,0xff444446,0xff666971);
-   circle(c,0,0,35.3f,0xff48484c);
-   rim(c,34.8f,0xffd9dada,0xffffffff,0xff696a69,0xffe6e6e6,0xff919297,0xffffffff,0xffd9dada);
-   shade(-33,33,0xffa19e9e,0xff777577,0xffaaa7a6,0xffd6d5d4,0xff9e9c9e);
-   circle(c,0,0,33,white);finishPaint();
-   circle(c,0,0,22.4f,0x62ffffff);
-   circle(c,0,0,20.6f,0xffdadbd7);circle(c,0,0,19.5f,0xffe2e1dc);
+   circle(c,0,0,45,Color.BLACK);
+   circle(c,0,0,35.5f,0xff474749);
+   shade(-35,35,0xffcececf,0xfffafaf9,0xffd3d3d4);
+   circle(c,0,0,34.8f,white);finishPaint();
+   circle(c,0,0,21,0x55000000);circle(c,0,0,20.5f,0xffe2e1dc);
    rim(c,17.6f,0xff7d7c78,0xffc3c4c3,0xff686967,0xffbebeb9,0xff7d7c78);
    circle(c,0,0,16.4f,0xff555557);circle(c,0,0,15.4f,0xff17171a);
    circle(c,0,0,14.2f,Color.BLACK);
    return spindle;
   }
   protected void onDraw(Canvas c){
-   c.drawColor(Color.BLACK);wide=getWidth()>getHeight();
+   c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
    top=(getHeight()-(wide?340:704)*scale)/2;
    c.translate((getWidth()-360*scale)/2,top);c.scale(scale,scale);if(wide)c.translate(-160,-48);
@@ -544,9 +500,7 @@ public class Main extends Activity{
    // The lens highlights and spindle use the same origin as the rotating print.
    c.drawCircle(0,0,128,sheen);
    if(s!=null&&markedSong!=s)engrave(s);
-   int ring=rainbow?1:0;
-   if(hubs[ring]==null)hubs[ring]=makeSpindle(rainbow);
-   Bitmap spindle=hubs[ring];
+   if(spindle==null)spindle=makeSpindle();
    p.setColor(white);c.drawBitmap(spindle,null,spindleBox,p);
    if(s!=null){
 
@@ -554,7 +508,7 @@ public class Main extends Activity{
    }
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();
    if(wide)c.translate(320,-335);
-   battery(c);
+
    int d=live!=null&&live.ready?live.duration():0,t=d>0?live.position():0;
    lcd(c,s,on,scrub>=0?(int)(scrub*d):t,d);
    controls(c,on);

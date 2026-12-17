@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.11.5.txt']
+    paths: ['release-0.11.6.txt']
 permissions:
   contents: read
 jobs:
@@ -49,15 +49,15 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.5.apk aligned.apk
-          apksigner verify --verbose DISK-0.11.5.apk
-          aapt dump badging DISK-0.11.5.apk | head -8
-          sha256sum DISK-0.11.5.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.11.6.apk aligned.apk
+          apksigner verify --verbose DISK-0.11.6.apk
+          aapt dump badging DISK-0.11.6.apk | head -8
+          sha256sum DISK-0.11.6.apk > SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.11.5.apk
+            DISK-0.11.6.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -90,7 +90,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.11.5.apk
+          adb install -g DISK-0.11.6.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -100,26 +100,11 @@ jobs:
           done
           sleep 5
           adb shell content query --uri content://media/external/audio/media --projection title
-          adb shell dumpsys battery set level 80
           adb shell am start -W -n id.deku.disk/.Main
           sleep 5
           adb shell wm dismiss-keyguard
           adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' || true
           adb exec-out screencap -p > initial.png
-          adb shell dumpsys battery set level 20
-          sleep 1
-          adb exec-out screencap -p > Low.png
-          adb shell dumpsys battery reset
-          python - <<'PY'
-          from PIL import Image
-          for file,expected in [('initial.png',4),('Low.png',1)]:
-              im=Image.open(file).convert('L')
-              w,h=im.size
-              s=min(w/340,h/704)
-              bars=[im.getpixel((round(w/2+(121.4+5.8*j)*s),round(h/2-311.5*s))) for j in range(5)]
-              print(file,bars)
-              assert [v<90 for v in bars]==[j<expected for j in range(5)]
-          PY
           adb shell input swipe 540 1585 540 1585 3500 &
           hold=$!
           sleep 1
@@ -211,12 +196,10 @@ jobs:
           marks=[delta(im,(x-32*s,y-32*s,x+32*s,y+32*s)) for im in frames[1:]]
           print("Matrix ring motion",marks)
           assert max(hub)<1 and max(face)>2 and max(marks)>2
-          def prism(file):
-              import math
+          for file in ['AlphaALAC.png','BetaFLAC.png']:
               im=Image.open(file).convert('RGB')
-              colors=[im.getpixel((round(x+s*40*math.cos(t)),round(y+s*40*math.sin(t)))) for t in range(24)]
-              return max(max(rgb)-min(rgb) for rgb in colors)>40
-          assert prism('AlphaALAC.png')!=prism('BetaFLAC.png')
+              assert max(im.getpixel((round(x+40*s),round(y))))<20
+              assert max(im.getpixel((round(x+130*s),round(40*s))))<20
           PY
           adb shell settings put system accelerometer_rotation 0
           adb shell settings put system user_rotation 1
@@ -244,6 +227,43 @@ jobs:
           adb shell input tap 1646 625
           sleep 2
           adb shell dumpsys media_session | grep "description=BetaFLAC"
+          adb shell settings put system user_rotation 0
+          sleep 3
+          adb shell input tap $(python gear.py)
+          sleep 1
+          adb shell uiautomator dump /sdcard/color.xml
+          adb pull /sdcard/color.xml ui.xml
+          read x y z < <(python locate.py 'Warna latar')
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb shell uiautomator dump /sdcard/color.xml
+          adb pull /sdcard/color.xml ui.xml
+          python - <<'PY' > sliders
+          import re,xml.etree.ElementTree as ET
+          bars=[n for n in ET.parse('ui.xml').iter('node') if n.get('class')=='android.widget.SeekBar']
+          assert len(bars)==3
+          for n,pos in zip(bars,[.63,.59,.38]):
+              l,t,r,b=map(int,re.findall(r'\d+',n.get('bounds')))
+              print((l+r)//2,(t+b)//2,int(l+(r-l)*pos))
+          PY
+          while read x y end; do adb shell input swipe "$x" "$y" "$end" "$y" 320 </dev/null; done < sliders
+          sleep 1
+          adb exec-out screencap -p > Picker.png
+          read x y z < <(python locate.py Simpan || python locate.py SIMPAN)
+          adb shell input tap "$x" "$y"
+          sleep 1
+          adb exec-out screencap -p > Color.png
+          adb shell am force-stop id.deku.disk
+          adb shell am start -W -n id.deku.disk/.Main
+          sleep 3
+          adb exec-out screencap -p > Restored.png
+          python - <<'PY'
+          from PIL import Image
+          def corner(name):
+              return Image.open(name+'.png').convert('RGB').getpixel((45,140))
+          rgb=corner('Color')
+          assert rgb==corner('Restored') and max(rgb)-min(rgb)>15 and 30<max(rgb)<190,rgb
+          PY
           EOF
       - name: Enable hardware acceleration for the runner user
         run: sudo setfacl -m "u:$(id -un):rw" /dev/kvm
@@ -272,4 +292,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.11.5 || gh release create v0.11.5 DISK-0.11.5.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.5 · Mini LCD' --notes 'LCD baterai mini tanpa persentase, cincin silver dan rainbow acak, angka timbul tanpa barcode. Permukaan CD 2048 × 2048, hologram radial dan poros stabil. Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.11.6 || gh release create v0.11.6 DISK-0.11.6.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.11.6 · Color' --notes 'Pengaturan > Warna latar dengan pratinjau langsung, kejenuhan dan kecerahan. Cincin hitam, barcode dan angka kecil. LCD baterai dihapus. Permukaan CD 2048 × 2048, hologram radial dan poros stabil. Label spidol memakai artis pertama dan inisial judul panjang. Posisi dan ukuran enam CD diperbaiki agar memenuhi cincin pemutar. Enam CD acak atau tetap, tulisan spidol otomatis, artwork album dan kontrol rotasi di Pengaturan > Piringan CD dan rotasi. Putar layar untuk mode landscape. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
