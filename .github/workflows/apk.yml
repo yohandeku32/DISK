@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.14.0.txt']
+    paths: ['release-0.14.1.txt']
 permissions:
   contents: read
 jobs:
@@ -44,10 +44,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.14.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.14.0.apk
-          aapt dump badging DISK-0.14.0.apk | head -8
-          sha256sum DISK-0.14.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.14.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.14.1.apk
+          aapt dump badging DISK-0.14.1.apk | head -8
+          sha256sum DISK-0.14.1.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +86,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.14.0.apk
+            DISK-0.14.1.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -122,7 +122,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.14.0.apk
+          adb install -g DISK-0.14.1.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -297,6 +297,15 @@ jobs:
               return Image.open(name+'.png').convert('RGB').getpixel((45,140))
           rgb=corner('Color')
           assert rgb==corner('Restored') and max(rgb)-min(rgb)>15 and 30<max(rgb)<190,rgb
+          # Settings is now a round key: visible center and clear square corners.
+          im=Image.open('Restored.png').convert('RGB')
+          w,h=im.size
+          s=min(w/340,h/704)
+          x,y=w/2,h/2+307*s
+          at=lambda dx,dy: im.getpixel((round(x+dx*s),round(y+dy*s)))
+          assert at(13,-13)==rgb and at(-13,13)==rgb
+          assert max(at(0,-12))-min(at(0,-12))<12
+          assert at(0,-12)!=rgb
           PY
           python - <<'PY'
           import subprocess as sp,time,re,xml.etree.ElementTree as ET,math,statistics
@@ -457,4 +466,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.14.0 || gh release create v0.14.0 DISK-0.14.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.14.0 · Layout Editor' --notes 'Opsi B untuk potret. Pengaturan > Edit tampilan untuk menggeser dan mengubah ukuran CD, LCD, playback dan setelan. Simpan terpisah per orientasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.14.1 || gh release create v0.14.1 DISK-0.14.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.14.1 · Graphite' --notes 'Bingkai LCD dan tombol setelan bulat memakai material graphite dan bevel yang sama dengan rocker. Posisi, warna dan ukuran kustom tetap didukung. Opsi B untuk potret. Pengaturan > Edit tampilan untuk menggeser dan mengubah ukuran CD, LCD, playback dan setelan. Simpan terpisah per orientasi. Tema penggemar independen. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

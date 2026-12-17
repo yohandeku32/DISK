@@ -10,7 +10,7 @@ import java.util.Locale;
 final class LayoutEditor {
     static final int DISC=0, LCD=1, KEYS=2, GEAR=3;
     private static final String[] NAMES={"CD","LCD","Playback","Setelan"};
-    private static final float[] RX={158,122,123,38}, RY={158,42,29,15};
+    private static final float[] RX={158,122,123,15}, RY={158,42,29,15};
     private static final float[] MIN={.52f,.72f,.75f,.88f};
     private final View view;
     private final SharedPreferences prefs;
@@ -85,6 +85,7 @@ final class LayoutEditor {
     private boolean contains(int i,float a,float b,float pad){
         float u=Math.abs(a-x[i]),v=Math.abs(b-y[i]);
         if(i==DISC)return Math.hypot(u,v)<=158*z[i];
+        if(i==GEAR)return Math.hypot(u,v)<=Math.max(15*z[i],23)+pad;
         return u<=RX[i]*z[i]+pad&&v<=Math.max(RY[i]*z[i],pad>0?23:0)+pad;
     }
     private int hit(float a,float b){
@@ -141,7 +142,7 @@ final class LayoutEditor {
             p.setStyle(Paint.Style.STROKE);
             for(int j=0;j<2;j++){
                 p.setColor(j==0?0xb0000000:0xffb9a0ff);p.setStrokeWidth(j==0?3:1.6f);
-                if(i==DISC)c.drawCircle(x[i],y[i],w,p);
+                if(i==DISC||i==GEAR)c.drawCircle(x[i],y[i],w,p);
                 else c.drawRoundRect(x[i]-w,y[i]-h,x[i]+w,y[i]+h,9,9,p);
             }
         }

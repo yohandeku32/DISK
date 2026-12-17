@@ -211,9 +211,7 @@ public class Main extends Activity{
     if(display==null)display=Bitmap.createBitmap(1080,360,Bitmap.Config.ARGB_8888);
     display.eraseColor(0);Canvas c=new Canvas(display);c.scale(4,4);c.translate(-45,-414);
     // Panel coordinates start at 414.
-    shade(414,501,0xff565659,0xff242427,0xff151517,0xff29292b,0xff101011);
-    box(c,50,414,260,88,13,white);finishPaint();
-    box(c,55,419,250,78,10,0xff101011);
+    rockerFrame(c,49,414,262,88,19);
     c.save();
     Path glass=new Path();glass.addRoundRect(new RectF(56,420,304,496),9,9,Path.Direction.CW);c.clipPath(glass);
     oldGlass=glassColor;
@@ -271,14 +269,18 @@ public class Main extends Activity{
   final float[] depth=new float[3];
   Bitmap bezel;
   long lastDraw;
+  // Use the same graphite finish and bevel across the LCD, rocker and settings.
+  void rockerFrame(Canvas c,float x,float y,float w,float h,float radius){
+   shade(y,y+h,0xffa6a6a7,0xff353537,0xff121214,0xff38383a,0xff111113);
+   box(c,x,y,w,h,radius,white);finishPaint();
+   shade(y+1,y+h-2,0xff454547,0xff1d1d20,0xff19191a);
+   box(c,x+1,y+1,w-2,h-2.5f,radius-1,white);finishPaint();
+   box(c,x+5,y+5,w-10,h-10,radius-5,0xff060607);
+  }
   Bitmap makeBezel(){
    Bitmap b=Bitmap.createBitmap(1048,248,Bitmap.Config.ARGB_8888);
    Canvas c=new Canvas(b);c.scale(4,4);
-   shade(0,62,0xffa6a6a7,0xff353537,0xff121214,0xff38383a,0xff111113);
-   box(c,0,0,262,62,31,white);finishPaint();
-   shade(1,60,0xff454547,0xff1d1d20,0xff19191a);
-   box(c,1,1,260,59.5f,30,white);finishPaint();
-   box(c,5,5,252,52,26,0xff060607);
+   rockerFrame(c,0,0,262,62,31);
    return b;
   }
   Bitmap makeKey(int i){
@@ -328,23 +330,30 @@ public class Main extends Activity{
    c.restore();
    boolean down=pressed==3||released==3&&now<releaseAt;
    layout.place(c,LayoutEditor.GEAR,GEAR_Y);c.translate(180,GEAR_Y);
-   box(c,-38,-11,76,26,13,0xff111112);
-   if(down){c.translate(0,2);c.scale(.97f,.97f);postInvalidateOnAnimation();}
+   if(down){c.translate(0,1);c.scale(.94f,.94f);postInvalidateOnAnimation();}
    if(gear==null)gear=makeGear();
    p.setColor(white);c.drawBitmap(gear,null,gearBox,p);c.restore();
   }
   Bitmap gear;
-  final RectF gearBox=new RectF(-38,-13,38,13);
+  final RectF gearBox=new RectF(-15,-15,15,15);
   Bitmap makeGear(){
-   Bitmap b=Bitmap.createBitmap(380,130,Bitmap.Config.ARGB_8888);
-   Canvas c=new Canvas(b);c.scale(5,5);c.translate(38,13);
-   shade(-12,12,0xffc8c7c5,0xff484849,0xff0f0f10,0xff5a5959);
-   box(c,-37,-12,74,24,12,white);finishPaint();
-   box(c,-36,-11,72,22,11,0xff111113);
-   shade(-10,10,0xff535355,0xff303031,0xff171719);
-   box(c,-35,-10,70,20,10,white);finishPaint();
-   for(int i=-20;i<21;i++)box(c,-30,i*.44f,60,.14f,0,0x0cffffff);
-   int ivory=0xffeeeae1;
+   Bitmap b=Bitmap.createBitmap(180,180,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(b);c.scale(6,6);c.translate(15,15);
+   rockerFrame(c,-15,-15,30,30,15);
+   shade(-11,11,0xff99999a,0xff39393b,0xff202022,0xff0d0d0e);
+   circle(c,0,0,11,white);finishPaint();
+   shade(-10,10,0xff5a595b,0xff303032,0xff242426,0xff18181a);
+   circle(c,0,.2f,10,white);finishPaint();
+   Random grain=new Random(81);
+   Paint dot=new Paint(1);dot.setStrokeWidth(.25f);
+   for(int j=0;j<1200;j++){
+    float x=grain.nextFloat()*20-10,y=grain.nextFloat()*20-10;
+    if(x*x+y*y<96){
+     dot.setColor(grain.nextBoolean()?0x0dffffff:0x33000000);
+     c.drawPoint(x,y,dot);
+    }
+   }
+   int ivory=0xfff2eee2;
    circle(c,0,.45f,6,0xff080808);
    for(int i=0;i<8;i++){box(c,-1.1f,-6.7f,2.2f,3,.35f,ivory);c.rotate(45);}
    circle(c,0,0,5.35f,ivory);circle(c,0,0,2.45f,0xff181819);
@@ -409,7 +418,7 @@ public class Main extends Activity{
     else if(i==5)new BackgroundPicker(Main.this,glassColor,this::previewGlass,
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(i==6)layout.start();
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.14.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.14.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
