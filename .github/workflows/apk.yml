@@ -1,8 +1,8 @@
 name: DISK APK
 on:
   push:
-    branches: [main, feature/kasetip-flat]
-    paths: ['release-0.21.1.txt']
+    branches: [main, feature/kasetip-collection]
+    paths: ['release-0.21.1.txt', 'src/Kasetip.java', '.github/workflows/apk.yml']
 permissions:
   contents: read
 jobs:
@@ -586,13 +586,22 @@ jobs:
               return im.crop((round(540+(x-180)*k),round(y*k),round(540+(x+w-180)*k),round((y+h)*k)))
           def black_area(im,x):
               return sum(v<60 for v in crop(im,x,290,41,18).convert('L').getdata())
-          touch(42,491)
-          early=shot('TapeEarly')
-          touch(315,491)
-          late=shot('TapeLate')
-          assert black_area(early,136)>black_area(late,136)+500
-          assert black_area(late,183)>black_area(early,183)+500
-          assert ImageStat.Stat(ImageChops.difference(crop(early,90,281,36,36),crop(late,90,281,36,36))).mean[0]>2
+          def select_track(title,progress):
+              touch(45,717)
+              tap(title)
+              time.sleep(2)
+              touch(180,558)
+              touch(progress,491)
+              return shot(title+str(progress))
+          early=select_track('AlphaALAC',42)
+          middle=select_track('BetaFLAC',180)
+          late=select_track('Gamma',315)
+          assert black_area(early,136)>black_area(middle,136)>black_area(late,136)
+          assert black_area(late,183)>black_area(middle,183)>black_area(early,183)
+          touch(150,491)
+          rewind=shot('TapeRewind')
+          assert black_area(rewind,183)<black_area(late,183)
+          assert ImageStat.Stat(ImageChops.difference(crop(rewind,90,281,36,36),crop(late,90,281,36,36))).mean[0]>2
           touch(228,558)
           assert not re.search('state=(3|PLAYING)',state())
           designs=[]
@@ -603,6 +612,11 @@ jobs:
               for prev in designs:
                   assert max(ImageStat.Stat(ImageChops.difference(prev,face)).mean)>10
               designs.append(face)
+          for appearance,value in [('Dark',32),('AMOLED',0),('Light',248)]:
+              touch(330,25)
+              tap('Tampilan Kasetip')
+              tap('^'+appearance+'$')
+              assert shot('Deck'+appearance).getpixel((30,20))[0]==value
           touch(330,25)
           tap('Tema pemutar')
           tap('Portable Silver')
