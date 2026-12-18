@@ -22,7 +22,7 @@ public class Main extends Activity{
   panel.invalidate();
  }
  protected void onPause(){
-  visible=false;panel.swiss.spectrum.stop();super.onPause();
+  visible=false;panel.swiss.endSpin(false);panel.swiss.spectrum.stop();super.onPause();
  }
  protected void onDestroy(){panel.swiss.spectrum.destroy();super.onDestroy();}
 
@@ -485,7 +485,7 @@ public class Main extends Activity{
   }
   void settings(){
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
-   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Info DISK"};
+   if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Badge Hi-Res / Lossless • "+(swiss.badges?"On":"Off"),"Info DISK"};
    if(theme==SILVER)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Tema pemutar • Portable Silver","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
@@ -500,7 +500,13 @@ public class Main extends Activity{
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(theme!=0&&i==5)spectrumMenu();
     else if(i==6){if(theme==0)layout.start();else chooseAccent();}
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.18.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else if(theme!=0&&theme!=SILVER&&i==7){
+     swiss.badges=!swiss.badges;
+     prefs.edit().putBoolean("swissBadges",swiss.badges).apply();
+     invalidate();
+     android.widget.Toast.makeText(Main.this,swiss.badges?"Badge aktif":"Badge nonaktif",0).show();
+    }
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
