@@ -316,15 +316,20 @@ final class Swiss {
  }
  private int hit(float x,float y){
   if(x<0||y<0)return -1;
-  if(x<=360&&y<53&&x>=301)return 1;
-  if(landscape&&x<360)return 2;
+  if(x<360&&y<49&&x>=301)return 1;
+  if(x<360&&y>=49&&y<94)return 2;
+  if(landscape&&x<360)return -1;
   if(landscape)x-=360;
   if(x>360)return -1;
   float local=y-(landscape?190:450+extra);
-  if(local<0)return local>=-(landscape?190:182+extra*.42f)&&x<198?3:2;
+  if(local<0){
+   float row=landscape?190:182+extra*.42f;
+   return Math.hypot(x-99,local+row/2)<=85?3:-1;
+  }
   if(local<58)return 4;
   if(local<142)return 5+Math.min(4,(int)(x/72));
-  return 10;
+  if(local>=190)return -1;
+  return x<47?2:10;
  }
  private int down=-1;
  boolean touch(MotionEvent e){
