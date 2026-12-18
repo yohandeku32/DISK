@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.19.2.txt']
+    paths: ['release-0.19.3.txt']
 permissions:
   contents: read
 jobs:
@@ -27,11 +27,17 @@ jobs:
             public static void main(String[] args) {
               for(String join:new String[]{", ","; "," feat. "," ft. "," x "," & "," / "," (feat. "," dan "})
                 assert DiscText.first("Sheila On 7"+join+"Hindia").equals("Sheila On 7"):join;
+              for(String codec:new String[]{"FLAC","ALAC"}){
+                assert AudioQuality.badge(codec,16).equals("LOSSLESS");
+                assert AudioQuality.badge(codec,24).equals("HI-RES");
+                assert AudioQuality.badge(codec,0).isEmpty();
+              }
+              assert AudioQuality.badge("AAC",24).isEmpty();
               assert DiscText.first("AC/DC").equals("AC/DC");
             }
           }
           JAVA
-          javac -d "$RUNNER_TEMP" src/DiscText.java "$RUNNER_TEMP/Check.java"
+          javac -d "$RUNNER_TEMP" src/DiscText.java src/AudioQuality.java "$RUNNER_TEMP/Check.java"
           java -ea -cp "$RUNNER_TEMP" id.deku.disk.Check
           bash prepare-fonts.sh
           gradle assembleRelease --no-daemon
@@ -44,10 +50,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.19.2.apk aligned.apk
-          apksigner verify --verbose DISK-0.19.2.apk
-          aapt dump badging DISK-0.19.2.apk | head -8
-          sha256sum DISK-0.19.2.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.19.3.apk aligned.apk
+          apksigner verify --verbose DISK-0.19.3.apk
+          aapt dump badging DISK-0.19.3.apk | head -8
+          sha256sum DISK-0.19.3.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -86,7 +92,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.19.2.apk
+            DISK-0.19.3.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -130,7 +136,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.19.2.apk
+          adb install -g DISK-0.19.3.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -572,4 +578,4 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.19.2 || gh release create v0.19.2 DISK-0.19.2.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.19.2 · Swiss Audio Badges' --notes 'Buka daftar lagu lewat baris TRACK atau ikon daftar di kiri UP NEXT. Lubang tengah CD mengikuti latar tema Swiss. Swiss Light, Dark dan AMOLED menampilkan badge di antara durasi. HI-RES untuk audio lossless terdeteksi minimal 24 bit di atas 48 kHz, LOSSLESS untuk kualitas lossless lainnya. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.19.3 || gh release create v0.19.3 DISK-0.19.3.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.19.3 · Swiss Audio Badges' --notes 'Swiss > Piringan CD dan rotasi > Gaya CD > S • Mono A (adaptif). Warna mengikuti tema, ukiran sesuai metadata. HI-RES untuk audio lossless 24 bit ke atas, LOSSLESS untuk 16 bit. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

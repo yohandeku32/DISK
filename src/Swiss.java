@@ -36,7 +36,7 @@ final class Swiss {
  Swiss(Main host,Main.Panel view){spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
-  String quality="",album="",format="—",channels="—",rate="—",depth="—";
+  String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
   Bitmap artwork;
   int duration;
  }
@@ -83,17 +83,44 @@ final class Swiss {
      if(b!=null&&b.remaining()>=42&&b.getInt(b.position())==0x664c6143)
       bits=1+((b.getShort(b.position()+20)>>>4)&31);
     }
-    switch(data.format){
-     case "FLAC": case "ALAC": case "RAW": case "PCM": case "WAV": case "AIFF":
-      data.quality=bits>=24&&hz>48000?"HI-RES":"LOSSLESS";
-      break;
-    }
+    data.quality=AudioQuality.badge(data.format,bits);
     if(bits>0)data.depth=bits+"-BIT";
     else if(value(f,"bitrate")>0)data.depth=Math.round(value(f,"bitrate")/1000f)+" kbps";
     break;
    }
   }catch(Exception ignored){}finally{ex.release();}
+  if(data.format.equals("—")||data.format.equals("ALAC")||data.format.equals("RAW")
+     ||data.format.equals("FLAC")||data.quality.isEmpty()&&!data.depth.endsWith("kbps"))
+   probeSource(song,data);
+  if(data.depth.endsWith("-BIT")&&data.rate.endsWith(" kHz"))
+   data.engraving=data.rate.replace(" kHz","")+" / "+data.depth.replace("-BIT","");
   return data;
+ }
+ // Read the encoded stream, never the decoder's output sample width.
+ private void probeSource(Song song,Info data){
+  try{
+   String input=com.arthenica.ffmpegkit.FFmpegKitConfig.getSafParameterForRead(host,song.uri);
+   com.arthenica.ffmpegkit.FFprobeSession session=com.arthenica.ffmpegkit.FFprobeKit.executeWithArguments(
+    new String[]{"-v","error","-select_streams","a:0","-show_entries",
+     "stream=codec_name,bits_per_raw_sample,bits_per_sample,sample_rate,channels","-of","json",input});
+   if(!com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.getReturnCode()))return;
+   org.json.JSONObject stream=new org.json.JSONObject(session.getOutput()).getJSONArray("streams").getJSONObject(0);
+   String codec=clean(stream.optString("codec_name"));
+   if(codec.startsWith("PCM_S")||codec.startsWith("PCM_U")||codec.startsWith("PCM_F"))codec="PCM";
+   int bits=stream.optInt("bits_per_raw_sample");
+   if(bits<=0)bits=stream.optInt("bits_per_sample");
+   int hz=stream.optInt("sample_rate"),ch=stream.optInt("channels");
+   if(AudioQuality.badge(codec,16).isEmpty()){data.quality="";return;}
+   data.format=codec;
+   if(bits>0){
+    data.depth=bits+"-BIT";
+    data.quality=AudioQuality.badge(codec,bits);
+   }
+   if(hz>0)data.rate=java.math.BigDecimal.valueOf(hz,3).stripTrailingZeros().toPlainString()+" kHz";
+   if(ch>0)data.channels=ch==2?"STEREO":ch==1?"MONO":ch+" CH";
+  }catch(Exception | LinkageError unavailable){
+   // Retain MediaExtractor values if this provider cannot be probed.
+  }
  }
  private void load(Song song){
   current=song;selectDesign(); info=new Info();view.angle=0;seek=-1;
@@ -146,7 +173,7 @@ final class Swiss {
  }
  private void selectDesign(){
   dirty=true;
-  if(current==null||mode==1)return;
+  if(current==null||mode==1||mode==view.modes.length)return;
   style=mode==0?view.nextStyle(bag,style):mode-2;
  }
  private void renderLabel(){
@@ -177,8 +204,38 @@ final class Swiss {
   c.rotate(view.angle);c.drawBitmap(view.matrixMark,null,view.markBox,face);
   c.restore();
  }
+ private void monoDisc(){
+  c.save();
+  c.rotate(view.angle);
+  dot(0,0,84.5f,fg);
+  pen.setStyle(Paint.Style.STROKE);
+  pen.setStrokeWidth(.45f);
+  pen.setColor(bg);
+  c.drawCircle(0,0,79,pen);
+  pen.setColor(rule);
+  c.drawCircle(0,0,23,pen);
+  c.rotate(45);
+  line(0,-79,0,-23,.38f,rule);
+  line(0,23,0,79,.38f,rule);
+  pen.setStyle(Paint.Style.FILL);
+  pen.setColor(bg);pen.setTypeface(mono);pen.setTextSize(4.1f);
+  c.drawText(info.engraving,-56-pen.measureText(info.engraving)/2,1.5f,pen);
+  c.drawText("3",42,1.5f,pen);
+  pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(.35f);
+  c.drawCircle(50,0,1.7f,pen);c.drawCircle(52,0,1.7f,pen);
+  c.drawRect(58,-3,64,3,pen);
+  pen.setStyle(Paint.Style.FILL);c.drawText("M",59.8f,1.5f,pen);
+  c.rotate(-45);
+  for(int i=0;i<3;i++){
+   dot(0,-15,1.2f,0xff999999);dot(-.22f,-15.2f,.72f,0xffeeeeee);
+   c.rotate(120);
+  }
+  dot(0,0,11.8f,0xff999999);dot(0,0,11,bg);
+  c.restore();
+ }
  private void disc(float x,float y){
   c.save();c.translate(x,y);
+  if(mode==view.modes.length){monoDisc();c.restore();return;}
   dot(0,0,85,0xffa6a6a6);
   if(current!=null&&mode!=1){drawDesign();dot(0,0,12,bg);c.restore();return;}
   c.rotate(view.angle);

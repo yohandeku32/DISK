@@ -404,11 +404,13 @@ public class Main extends Activity{
    int pad=(int)(22*getResources().getDisplayMetrics().density);
    body.setPadding(pad,pad/2,pad,pad/2);
    boolean isSwiss=theme!=0;
-   Button choice=new Button(Main.this);choice.setText(modes[isSwiss?swiss.mode:mode]);body.addView(choice);
-   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(modes,isSwiss?swiss.mode:mode,(dlg,n)->{
+   String[] choices=isSwiss?java.util.Arrays.copyOf(modes,modes.length+1):modes;
+   if(isSwiss)choices[modes.length]="S • Mono A (adaptif)";
+   Button choice=new Button(Main.this);choice.setText(choices[isSwiss?swiss.mode:mode]);body.addView(choice);
+   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(choices,isSwiss?swiss.mode:mode,(dlg,n)->{
     if(isSwiss)swiss.choose(n);
     else {bag.clear();mode=n;shown=-1;printedSong=null;}
-    choice.setText(modes[n]);prefs.edit().putInt(isSwiss?"swissDiscMode":"discMode",n).apply();
+    choice.setText(choices[n]);prefs.edit().putInt(isSwiss?"swissDiscMode":"discMode",n).apply();
     invalidate();dlg.dismiss();
    }).show());
    for(String key:new String[]{"marker","number","discTitle"}){
