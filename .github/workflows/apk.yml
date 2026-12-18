@@ -519,7 +519,7 @@ jobs:
               return Image.open(name+'.png').convert('RGB')
           sp.check_call(['adb','shell','input','tap','990','80'])
           tap('Tema pemutar')
-          tap('Swiss Audio Badges')
+          tap('Portable Silver')
           silver=shot('PortableSilver')
           assert 15<silver.getpixel((30,20))[0]<70
           assert ImageStat.Stat(silver.crop((305,655,405,770))).mean[0]>95
