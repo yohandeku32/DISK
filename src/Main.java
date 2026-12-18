@@ -498,7 +498,7 @@ public class Main extends Activity{
      color->prefs.edit().putInt("glassColor",color).apply(),true);
     else if(theme!=0&&i==5)spectrumMenu();
     else if(i==6){if(theme==0)layout.start();else chooseAccent();}
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.17.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.18.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
