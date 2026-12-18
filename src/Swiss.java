@@ -36,7 +36,7 @@ final class Swiss {
  Swiss(Main host,Main.Panel view){spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
-  String album="",format="—",channels="—",rate="—",depth="—";
+  String quality="",album="",format="—",channels="—",rate="—",depth="—";
   Bitmap artwork;
   int duration;
  }
@@ -82,6 +82,11 @@ final class Swiss {
      java.nio.ByteBuffer b=f.getByteBuffer("csd-0");
      if(b!=null&&b.remaining()>=42&&b.getInt(b.position())==0x664c6143)
       bits=1+((b.getShort(b.position()+20)>>>4)&31);
+    }
+    switch(data.format){
+     case "FLAC": case "ALAC": case "RAW": case "PCM": case "WAV": case "AIFF":
+      data.quality=bits>=24&&hz>48000?"HI-RES":"LOSSLESS";
+      break;
     }
     if(bits>0)data.depth=bits+"-BIT";
     else if(value(f,"bitrate")>0)data.depth=Math.round(value(f,"bitrate")/1000f)+" kbps";
@@ -276,6 +281,16 @@ final class Swiss {
    second=t/1000;length=d;elapsed=view.time(t);remaining="−"+view.time(Math.max(0,d-t));
   }
   text(elapsed,18,49,13,mono,120);text(remaining,342-remaining.length()*7.84f,49,13,mono,120);
+  if(!info.quality.isEmpty()){
+   pen.setColor(fg);
+   pen.setStyle(Paint.Style.STROKE);
+   pen.setStrokeWidth(1.15f);
+   c.drawRoundRect(139,36,221,53,3.5f,3.5f,pen);
+   pen.setStyle(Paint.Style.FILL);
+   pen.setTypeface(bold);
+   pen.setTextSize(10.5f);
+   c.drawText(info.quality,180-pen.measureText(info.quality)/2,44.5f-(pen.ascent()+pen.descent())/2,pen);
+  }
   c.save();c.translate(0,97);controls(on);c.restore();
   line(0,142,360,142,.65f,rule);
   for(int i=0;i<3;i++)line(21,160+i*5,35,160+i*5,1.7f,fg);
