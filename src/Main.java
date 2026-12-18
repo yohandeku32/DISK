@@ -399,6 +399,7 @@ public class Main extends Activity{
    return bag.remove(0);
   }
   final String[] modes={"Acak • A–R","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition","G • Ocean Blue","H • Cherry Red","I • Frosted White","J • Emerald Green","K • Lavender","L • Carbon Black","M • Vintage Orange","N • Crystal Clear","O • Midnight Blue","P • Sakura Pink","Q • Retro Stripe","R • Platinum"};
+  boolean classicText=prefs.getBoolean("classic.lettering",false);
   void options(){
    LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
    int pad=(int)(22*getResources().getDisplayMetrics().density);
@@ -413,13 +414,28 @@ public class Main extends Activity{
     choice.setText(choices[n]);prefs.edit().putInt(isSwiss?"swissDiscMode":"discMode",n).apply();
     invalidate();dlg.dismiss();
    }).show());
+   CheckBox lettering=new CheckBox(Main.this);
+   lettering.setText("Tampilkan tulisan dan ukiran CD");
+   lettering.setChecked(isSwiss?swiss.lettering:classicText);
+   body.addView(lettering);
+   LinearLayout details=new LinearLayout(Main.this);
+   details.setOrientation(LinearLayout.VERTICAL);
+   details.setVisibility(lettering.isChecked()?VISIBLE:GONE);
+   body.addView(details);
+   lettering.setOnCheckedChangeListener((v,on)->{
+    prefs.edit().putBoolean(isSwiss?"swiss.lettering":"classic.lettering",on).apply();
+    if(isSwiss){swiss.lettering=on;swiss.dirty=true;}
+    else {classicText=on;printedSong=null;}
+    details.setVisibility(on?VISIBLE:GONE);
+    invalidate();
+   });
    for(String key:new String[]{"marker","number","discTitle"}){
     CheckBox check=new CheckBox(Main.this);
     check.setText(key.equals("marker")?"Tulisan spidol":key.equals("discTitle")?"Judul lagu di CD (ganti artis)":"Nomor acak • B dan D");
     String option=isSwiss?"swiss."+key:key;
     check.setChecked(prefs.getBoolean(option,!key.equals("discTitle")));
     check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(option,on).apply();if(isSwiss)swiss.dirty=true;else printedSong=null;invalidate();});
-    body.addView(check);
+    details.addView(check);
    }
    TextView rate=new TextView(Main.this);body.addView(rate);
    SeekBar bar=new SeekBar(Main.this);bar.setMax(50);bar.setMin(5);
@@ -506,7 +522,7 @@ public class Main extends Activity{
      invalidate();
      android.widget.Toast.makeText(Main.this,swiss.badges?"Badge aktif":"Badge nonaktif",0).show();
     }
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -549,6 +565,7 @@ public class Main extends Activity{
    if(mode!=1&&song!=null){
     if(labels==null)labels=new Labels(getAssets());
     if(labelSong!=song){labels.next();labelSong=song;}
+    labels.lettering(classicText);
     labels.draw(c,style,song.artist,prefs.getBoolean("discTitle",false)?song.title:null,prefs.getBoolean("marker",true),prefs.getBoolean("number",true));
     finishDisc(c);return;
    }
@@ -706,11 +723,10 @@ public class Main extends Activity{
    c.restore();
    // The lens highlights and spindle use the same origin as the rotating print.
    c.drawCircle(0,0,128,sheen);
-   if(s!=null&&markedSong!=s)engrave(s);
+   if(classicText&&s!=null&&markedSong!=s)engrave(s);
    if(spindle==null)spindle=makeSpindle();
    p.setColor(white);c.drawBitmap(spindle,null,spindleBox,p);
-   if(s!=null){
-
+   if(classicText&&s!=null){
     c.save();c.rotate(angle);c.drawBitmap(matrixMark,null,markBox,p);c.restore();
    }
    p.setColor(white);c.drawBitmap(lid,null,bounds,p);c.restore();

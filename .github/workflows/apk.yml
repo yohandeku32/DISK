@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.20.0.txt']
+    paths: ['release-0.20.1.txt']
 permissions:
   contents: read
 jobs:
@@ -57,10 +57,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.20.0.apk
-          aapt dump badging DISK-0.20.0.apk | head -8
-          sha256sum DISK-0.20.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.20.1.apk
+          aapt dump badging DISK-0.20.1.apk | head -8
+          sha256sum DISK-0.20.1.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -72,6 +72,7 @@ jobs:
               int page=getIntent().getIntExtra("sheet",0);
               c.drawColor(Color.BLACK);
               if(labels==null)labels=new Labels(getAssets());
+              labels.lettering(true);
               if(spindle==null)spindle=makeSpindle();
               float unit=Math.min(getWidth()/2f,getHeight()/3f);
               for(int k=0;k<6;k++){
@@ -99,7 +100,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.20.0.apk
+            DISK-0.20.1.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -143,7 +144,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.20.0.apk
+          adb install -g DISK-0.20.1.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -469,6 +470,15 @@ jobs:
               sp.check_call(['adb','shell','input','tap','990','80'])
               tap('Piringan CD dan rotasi')
           disc_menu()
+          for step,expected in enumerate(['false','true','false']):
+              time.sleep(1)
+              sp.check_call(['adb','shell','uiautomator','dump','/sdcard/disc.xml'])
+              tree=ET.fromstring(sp.check_output(['adb','exec-out','cat','/sdcard/disc.xml']))
+              nodes={n.get('text'):n for n in tree.iter('node')}
+              label='Tampilkan tulisan dan ukiran CD'
+              assert nodes[label].get('checked')==expected
+              assert ('Tulisan spidol' in nodes)==(expected=='true')
+              if step<2: tap(label)
           tap('Acak .*A')
           tap('Artwork album')
           tap('Selesai')
@@ -587,9 +597,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Onyx
-      - name: Publish Swiss Vinyl Scratch
+      - name: Publish Clean Disc
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.20.0 || gh release create v0.20.0 DISK-0.20.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.0 · Swiss Vinyl Scratch' --notes 'Swiss: putar piringan searah jarum jam untuk maju atau berlawanan untuk mundur dengan pratinjau scratch. Pengaturan > Badge Hi-Res / Lossless. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.20.1 || gh release create v0.20.1 DISK-0.20.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.1 · Clean Disc' --notes 'Tulisan dan ukiran CD nonaktif secara bawaan. Aktifkan di Pengaturan > Piringan CD dan rotasi. Pilihan Graphite dan Swiss disimpan terpisah. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'

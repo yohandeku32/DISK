@@ -33,9 +33,9 @@ final class Swiss {
  private static final ThreadPoolExecutor reader=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,
     new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
  static {reader.allowCoreThreadTimeOut(true);}
- boolean badges;
+ boolean lettering,badges;
  private final Vinyl vinyl;
- Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
+ Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
   String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
@@ -189,6 +189,7 @@ final class Swiss {
   Canvas target=new Canvas(label);
   target.translate(512,512);target.scale(4,4);
   Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);target.clipPath(edge);
+  designs.lettering(lettering);
   designs.draw(target,style,current.artist,
     host.prefs.getBoolean("swiss.discTitle",false)?current.title:null,
     host.prefs.getBoolean("swiss.marker",true),host.prefs.getBoolean("swiss.number",true));
@@ -198,12 +199,12 @@ final class Swiss {
  private void drawDesign(){
   if(dirty)renderLabel();
   if(view.spindle==null)view.spindle=view.makeSpindle();
-  if(view.markedSong!=current)view.engrave(current);
+  if(lettering&&view.markedSong!=current)view.engrave(current);
   c.save();c.scale(84f/128,84f/128);
   c.save();c.rotate(view.angle);c.drawBitmap(label,null,bounds,face);c.restore();
   c.drawCircle(0,0,128,view.sheen);
   c.drawBitmap(view.spindle,null,view.spindleBox,face);
-  c.rotate(view.angle);c.drawBitmap(view.matrixMark,null,view.markBox,face);
+  if(lettering){c.rotate(view.angle);c.drawBitmap(view.matrixMark,null,view.markBox,face);}
   c.restore();
  }
  private void monoDisc(){
@@ -221,12 +222,14 @@ final class Swiss {
   line(0,23,0,79,.38f,rule);
   pen.setStyle(Paint.Style.FILL);
   pen.setColor(bg);pen.setTypeface(mono);pen.setTextSize(4.1f);
+  if(lettering){
   c.drawText(info.engraving,-56-pen.measureText(info.engraving)/2,1.5f,pen);
   c.drawText("3",42,1.5f,pen);
   pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(.35f);
   c.drawCircle(50,0,1.7f,pen);c.drawCircle(52,0,1.7f,pen);
   c.drawRect(58,-3,64,3,pen);
   pen.setStyle(Paint.Style.FILL);c.drawText("M",59.8f,1.5f,pen);
+  }
   c.rotate(-45);
   for(int i=0;i<3;i++){
    dot(0,-15,1.2f,0xff999999);dot(-.22f,-15.2f,.72f,0xffeeeeee);
