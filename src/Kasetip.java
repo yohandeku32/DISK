@@ -13,9 +13,9 @@ final class Kasetip {
  final Main.Panel view;
  final AudioManager audio;
  final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
- final String[] names={"Classic Black","Crystal Clear","Studio Silver","Sunset '79","Arctic White","Smoke Amber"};
- final int[] bodies={0xff202020,0xffbac9c9,0xffbbbbba,0xff202020,0xfffaf9f2,0xff60391d};
- final int[] hubs={0xfffff6e2,0xff14dadf,0xffdcdcdc,0xffff850d,0xfffbfaf6,0xffefb358};
+ final String[] names={"Mono","Blueprint","Signal","Sunset","Mint","Racing"};
+ final int[] bodies={0xff171717,0xff0024cc,0xfffafafa,0xff161616,0xffacebcc,0xff303030};
+ final int[] hubs={0xfff8f3e6,0xfff8f3e6,0xfff8f3e6,0xffff8000,0xffacebcc,0xffffdd00};
  final String[] keys={"|◀","◀◀","▶","Ⅱ","■","▶▶","▶|"};
  final String[] labels={"PREV","REW","PLAY","PAUSE","STOP","FF","NEXT"};
  static final int paper=0xfff8f3e6,black=0xff111110,red=0xffdf2115;
@@ -58,48 +58,97 @@ final class Kasetip {
   int n=pen.breakText(s,true,316,null);
   c.drawText(s,0,n,x,y,pen);
  }
- void screw(Canvas c,int x,int y){
-  dot(c,x,y,5,black);dot(c,x,y,3,0xffb4afa5);
-  box(c,x-2,y-.5f,4,1,0,black);box(c,x-.5f,y-2,1,4,0,black);
+ final Path edge=new Path();
+ final RectF rect=new RectF();
+ void outline(Canvas c,int color,float width){
+  pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(width);pen.setColor(color);
+  c.drawPath(edge,pen);pen.setStyle(Paint.Style.FILL);
  }
- void reel(Canvas c,int x,float fill,int sign){
-  float r=radius(fill);
-  dot(c,x,314,r,black);
-  for(float i=23;i<r;i+=2){
-   pen.setColor(0xff352c25);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(.55f);
-   c.drawCircle(x,314,i,pen);pen.setStyle(Paint.Style.FILL);
+ void stripe(Canvas c,int x,int y,int color,int w){
+  c.save();c.rotate(45,x,y);box(c,x-w/2f,y-90,w,180,0,color);c.restore();
+ }
+ void printFace(Canvas c){
+  switch(skin){
+   case 0:
+    box(c,16,20,288,142,5,paper);
+    for(int i=0;i<3;i++)box(c,27,34+i*11,266,1.6f,0,black);
+    box(c,20,125,280,18,0,0xffff4211);
+    box(c,27,149,266,1.5f,0,black);break;
+   case 1:
+    edge.reset();edge.moveTo(28,157);edge.lineTo(15,100);
+    edge.quadTo(9,41,68,31);edge.lineTo(134,24);edge.lineTo(186,24);
+    edge.lineTo(252,31);edge.quadTo(311,41,305,100);edge.lineTo(292,157);edge.close();
+    outline(c,paper,2);
+    for(int i=0;i<4;i++){
+     int x=i==0?28:i==1?134:i==2?186:292,y=i==0||i==3?151:24;
+     dot(c,x,y,11,paper);dot(c,x,y,9,bodies[1]);dot(c,x,y,5,paper);dot(c,x,y,3,bodies[1]);
+    }
+    break;
+   case 2:
+    dot(c,85,84,77,0xffef1019);dot(c,320,87,60,black);
+    box(c,0,157,320,4,0,0xffef1019);break;
+   case 3:
+    for(int i=0;i<4;i++){
+     int r=83-i*13;
+     edge.reset();edge.moveTo(120,86-r);edge.lineTo(99,86-r);
+     edge.arcTo(99-r,86-r,99+r,86+r,-90,-180,false);
+     edge.lineTo(322,86+r);
+     outline(c,sunset[i],14);
+    }
+    break;
+   case 4:
+    box(c,14,18,292,144,7,black);
+    c.save();rect.set(15,19,305,161);edge.reset();edge.addRoundRect(rect,6,6,Path.Direction.CW);c.clipPath(edge);
+    c.drawColor(paper);
+    stripe(c,49,49,teal,18);stripe(c,72,49,teal,8);
+    stripe(c,259,130,teal,18);stripe(c,282,130,teal,8);c.restore();break;
+   case 5:
+    for(int i=0;i<32;i++){
+     int h=i%5==0?16:7;
+     box(c,18+i*6.5f,45-h,1.5f,h,0,hubs[5]);
+     if(i<25)box(c,18+i*6.5f,138,1.5f,h,0,hubs[5]);
+    }
+    c.save();c.rotate(26,257,92);
+    box(c,226,-80,24,340,0,hubs[5]);box(c,259,-80,24,340,0,hubs[5]);c.restore();break;
   }
-  c.save();c.rotate(sign*degrees(fill),x,314);
-  dot(c,x,314,22,black);dot(c,x,314,20,hubs[skin]);dot(c,x,314,13,black);
-  for(int i=0;i<6;i++){
-   box(c,x-2,299,4,6,1,hubs[skin]);dot(c,x,297,1.6f,0x65000000);
-   c.rotate(60,x,314);
-  }
+ }
+ final int[] sunset={paper,0xffc51200,0xffff7900,0xffffcf00};
+ static final int teal=0xff005958;
+ void wheel(Canvas c,int x,float angle){
+  c.save();c.translate(x,92);c.rotate(angle);
+  dot(c,0,0,21,black);dot(c,0,0,16,hubs[skin]);
+  for(int i=0;i<6;i++){box(c,-2,-18,4,6,0,black);c.rotate(60);}
   c.restore();
  }
  void cassette(Canvas c,float p){
-  box(c,11,203,338,214,8,black);box(c,12,204,336,212,7,paper);
-  box(c,21,214,318,196,12,0xffaba69d);
-  box(c,21,211,318,196,12,black);box(c,23,213,314,192,11,bodies[skin]);
-  if(skin==2)for(int i=216;i<401;i+=2)box(c,27,i,306,.7f,0,0x40ffffff);
-  if(skin==1||skin==5){
-   for(int i=0;i<6;i++)box(c,32+i*53,224,31,156,5,0x27ffffff);
-   for(int i=0;i<2;i++){dot(c,49+i*262,376,11,black);dot(c,49+i*262,376,8,hubs[skin]);}
+  c.save();c.translate(20,207);
+  box(c,0,0,320,206,12,black);
+  rect.set(2,2,318,204);edge.reset();edge.addRoundRect(rect,10,10,Path.Direction.CW);
+  c.save();c.clipPath(edge);c.drawColor(bodies[skin]);printFace(c);c.restore();
+  float a=radius(1-p),b=radius(p);
+  if(skin==1){
+   dot(c,88,92,a+2,paper);dot(c,88,92,a,black);
+   dot(c,232,92,b+2,paper);dot(c,232,92,b,black);
+  }else{
+   box(c,62,66,196,52,26,black);
+   box(c,64,68,192,48,24,skin==0?black:skin==4?bodies[4]:paper);
   }
-  box(c,45,221,270,39,4,paper);
-  for(int i=0;i<3;i++)box(c,54,231+i*8,252,.6f,0,0xffb5ac9b);
-  box(c,45,253,270,2,0,red);
-  if(skin==3||skin==4){
-   for(int i=0;i<4;i++)box(c,23,264+i*22,314,22,0,
-    skin==4?(i%2==0?0xff29678b:0xff89c4df):(0xffffbd17-i*0x183700));
+  // Mask the winding packs behind the narrow opening in the printed shell.
+  box(c,111,72,98,40,3,paper);box(c,112,73,96,38,3,black);
+  c.save();c.clipRect(114,75,206,109);c.drawColor(paper);
+  dot(c,88,92,a,black);dot(c,232,92,b,black);c.restore();
+  wheel(c,88,-degrees(1-p));wheel(c,232,degrees(p));
+  int ink=skin==2||skin==4?black:paper;
+  edge.reset();edge.moveTo(65,204);edge.lineTo(76,167);edge.lineTo(244,167);edge.lineTo(255,204);
+  outline(c,ink,1.2f);
+  for(int i=0;i<4;i++){
+   int x=94+i*44,r=i==0||i==3?8:3;
+   box(c,x-8,181,16,16,r,ink);box(c,x-6.5f,182.5f,13,13,r,paper);
+   x=i%2==0?14:306;int y=i<2?14:192;
+   dot(c,x,y,8,black);dot(c,x,y,6.5f,paper);
+   box(c,x-4,y-1,8,2,0,black);box(c,x-1,y-4,2,8,0,black);
   }
-  box(c,47,261,266,106,8,0xff423932);
-  box(c,50,264,260,100,6,skin==5?0xff906336:0xff928b80);
-  reel(c,116,1-p,-1);reel(c,244,p,1);
-  box(c,54,277,252,3,1,0x22ffffff);
-  box(c,73,373,214,34,7,0x66000000);
-  for(int i=0;i<4;i++)dot(c,105+i*50,392,6,black);
-  screw(c,34,225);screw(c,326,225);screw(c,34,392);screw(c,326,392);
+  c.restore();
  }
  void dial(Canvas c,int x,float v,String name){
   dot(c,x,643,22,black);dot(c,x,643,20,paper);dot(c,x,643,19,black);
