@@ -83,17 +83,42 @@ final class Swiss {
      if(b!=null&&b.remaining()>=42&&b.getInt(b.position())==0x664c6143)
       bits=1+((b.getShort(b.position()+20)>>>4)&31);
     }
-    switch(data.format){
-     case "FLAC": case "ALAC": case "RAW": case "PCM": case "WAV": case "AIFF":
-      data.quality=bits>=24&&hz>48000?"HI-RES":"LOSSLESS";
-      break;
-    }
+    data.quality=AudioQuality.badge(data.format,bits);
     if(bits>0)data.depth=bits+"-BIT";
     else if(value(f,"bitrate")>0)data.depth=Math.round(value(f,"bitrate")/1000f)+" kbps";
     break;
    }
   }catch(Exception ignored){}finally{ex.release();}
+  if(data.format.equals("—")||data.format.equals("ALAC")||data.format.equals("RAW")
+     ||data.format.equals("FLAC")||data.quality.isEmpty()&&!data.depth.endsWith("kbps"))
+   probeSource(song,data);
   return data;
+ }
+ // Read the encoded stream, never the decoder's output sample width.
+ private void probeSource(Song song,Info data){
+  try{
+   String input=com.arthenica.ffmpegkit.FFmpegKitConfig.getSafParameterForRead(host,song.uri);
+   com.arthenica.ffmpegkit.FFprobeSession session=com.arthenica.ffmpegkit.FFprobeKit.executeWithArguments(
+    new String[]{"-v","error","-select_streams","a:0","-show_entries",
+     "stream=codec_name,bits_per_raw_sample,bits_per_sample,sample_rate,channels","-of","json",input});
+   if(!com.arthenica.ffmpegkit.ReturnCode.isSuccess(session.getReturnCode()))return;
+   org.json.JSONObject stream=new org.json.JSONObject(session.getOutput()).getJSONArray("streams").getJSONObject(0);
+   String codec=clean(stream.optString("codec_name"));
+   if(codec.startsWith("PCM_S")||codec.startsWith("PCM_U")||codec.startsWith("PCM_F"))codec="PCM";
+   int bits=stream.optInt("bits_per_raw_sample");
+   if(bits<=0)bits=stream.optInt("bits_per_sample");
+   int hz=stream.optInt("sample_rate"),ch=stream.optInt("channels");
+   if(AudioQuality.badge(codec,16).isEmpty()){data.quality="";return;}
+   data.format=codec;
+   if(bits>0){
+    data.depth=bits+"-BIT";
+    data.quality=AudioQuality.badge(codec,bits);
+   }
+   if(hz>0)data.rate=java.math.BigDecimal.valueOf(hz,3).stripTrailingZeros().toPlainString()+" kHz";
+   if(ch>0)data.channels=ch==2?"STEREO":ch==1?"MONO":ch+" CH";
+  }catch(Exception | LinkageError unavailable){
+   // Retain MediaExtractor values if this provider cannot be probed.
+  }
  }
  private void load(Song song){
   current=song;selectDesign(); info=new Info();view.angle=0;seek=-1;
