@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.20.1.txt']
+    paths: ['release-0.20.2.txt']
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,21 @@ jobs:
                 assert AudioQuality.badge(codec,24).equals("HI-RES");
                 assert AudioQuality.badge(codec,0).isEmpty();
               }
+              assert Platter.gain(-.05)>1.5 && Platter.gain(0)==0;
+              short[] stereo={100,-300,300,-500};
+              assert Platter.channel(stereo,0,.5)==200 && Platter.channel(stereo,1,.5)==-400;
+              for(int peak=0;peak<=53000;peak+=10)assert peak*Platter.limit(peak)<32767;
+              double pos=48000,step=0;
+              for(int j=0;j<48000;j++){
+                step=Platter.speed(48000-(j/400)*40-pos,step);
+                pos+=step;
+              }
+              assert Math.abs(pos-43200)<160 && step<0;
+              for(int j=0;j<12000;j++){
+                step=Platter.speed(48000-pos,step);
+                pos+=step;
+              }
+              assert Math.abs(pos-48000)<1;
               assert Platter.delta(179,-179)==2;
               assert Platter.delta(-179,179)==-2;
               assert Platter.move(5000,-360,9000)==3200;
@@ -57,10 +72,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.1.apk aligned.apk
-          apksigner verify --verbose DISK-0.20.1.apk
-          aapt dump badging DISK-0.20.1.apk | head -8
-          sha256sum DISK-0.20.1.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.2.apk aligned.apk
+          apksigner verify --verbose DISK-0.20.2.apk
+          aapt dump badging DISK-0.20.2.apk | head -8
+          sha256sum DISK-0.20.2.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -100,7 +115,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.20.1.apk
+            DISK-0.20.2.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -144,7 +159,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.20.1.apk
+          adb install -g DISK-0.20.2.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -597,9 +612,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Onyx
-      - name: Publish Clean Disc
+      - name: Publish Stereo Vinyl Scratch
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.20.1 || gh release create v0.20.1 DISK-0.20.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.1 · Clean Disc' --notes 'Tulisan dan ukiran CD nonaktif secara bawaan. Aktifkan di Pengaturan > Piringan CD dan rotasi. Pilihan Graphite dan Swiss disimpan terpisah. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.20.2 || gh release create v0.20.2 DISK-0.20.2.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.2 · Stereo Vinyl Scratch' --notes 'Swiss: scratch stereo 48 kHz, reverse pelan lebih jelas, perubahan arah diperhalus. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
