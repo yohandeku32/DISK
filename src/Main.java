@@ -143,6 +143,14 @@ public class Main extends Activity{
    box(c,-27,115,54,28,10,0xff080709);
    shade(118,140,0xff868489,0xff232225);box(c,-24,118,48,23,8,white);
    shade(119,139,0xff424145,0xff1b1a1e);box(c,-23,119,46,21,7,white);finishPaint();
+   if(theme==SILVER){
+    stamp(c,"PORTABLE",-54,100,6,37,false);
+    stamp(c,"DISC PLAYER",-54,109,6,44,false);
+    stamp(c,"STEREO •",54,100,6,34,false);
+    stamp(c,"AUDIO DECK",54,109,6,43,false);
+    stamp(c,"⏏ EJECT",0,132,7,32,false);
+    return;
+   }
    stamp(c,"SONY",-54,105,12.8f,53,true);
    stamp(c,"CD WALKMAN",-54,112,4.3f,50,false);
    stamp(c,"MP3 • FLAC • ALAC",56,102,5.2f,55,false);
@@ -318,7 +326,9 @@ public class Main extends Activity{
   void controls(Canvas c,boolean on){
    long now=SystemClock.uptimeMillis();
    float dt=Math.max(1,Math.min(32,now-lastDraw));lastDraw=now;
-   layout.place(c,LayoutEditor.KEYS,KEYS_Y);c.scale(PANEL_SCALE,PANEL_SCALE,180,KEYS_Y);
+   if(theme==SILVER){c.save();c.translate(keyX-180,keyY-KEYS_Y);}
+   else layout.place(c,LayoutEditor.KEYS,KEYS_Y);
+   c.scale(PANEL_SCALE,PANEL_SCALE,180,KEYS_Y);
    if(bezel==null)bezel=makeBezel();
    p.setColor(white);c.drawBitmap(bezel,null,bezelBox,p);
    for(int i=0;i<3;i++){
@@ -341,7 +351,8 @@ public class Main extends Activity{
    }
    c.restore();
    boolean down=pressed==3||released==3&&now<releaseAt;
-   layout.place(c,LayoutEditor.GEAR,GEAR_Y);c.translate(180,GEAR_Y);
+   if(theme==SILVER){c.save();c.translate(gearX,gearY);}
+   else {layout.place(c,LayoutEditor.GEAR,GEAR_Y);c.translate(180,GEAR_Y);}
    if(down){c.translate(0,1);c.scale(.94f,.94f);postInvalidateOnAnimation();}
    if(gear==null)gear=makeGear();
    p.setColor(white);c.drawBitmap(gear,null,gearBox,p);c.restore();
@@ -423,14 +434,16 @@ public class Main extends Activity{
    new AlertDialog.Builder(Main.this).setTitle("Piringan CD").setView(scroll).setPositiveButton("Selesai",null).show();
   }
   int backdrop=prefs.getInt("backdrop",Color.BLACK);
+  static final int SILVER=4;
   int theme=prefs.getInt("playerTheme",0);
   final Swiss swiss=new Swiss(Main.this,this);
-  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark","Swiss AMOLED"};
+  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark","Swiss AMOLED","Portable Silver"};
   void chooseTheme(){
    new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme,(dialog,n)->{
+    if((theme==SILVER)!=(n==SILVER)){shell=lid=spindle=null;lastDraw=0;}
     theme=n; prefs.edit().putInt("playerTheme",n).apply();
     last=SystemClock.uptimeMillis(); invalidate(); dialog.dismiss();
-    if(n==0)swiss.spectrum.stop();else askSpectrum();
+    if(n==0||n==SILVER)swiss.spectrum.stop();else askSpectrum();
    }).show();
   }
   void askSpectrum(){
@@ -471,11 +484,13 @@ public class Main extends Activity{
   void settings(){
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
    if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Info DISK"};
+   if(theme==SILVER)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Tema pemutar • Portable Silver","Info DISK"};
    new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
     if(i<2)library(i==1);
     else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
+   else if(theme==SILVER&&i==3)chooseTheme();
    else if(i==3)options();
-    else if(theme==0?i==7:i==4)chooseTheme();
+    else if(theme!=SILVER&&(theme==0?i==7:i==4))chooseTheme();
     else if(theme==0&&i==4)new BackgroundPicker(Main.this,backdrop,
      color->{backdrop=color;invalidate();},
      color->prefs.edit().putInt("backdrop",color).apply());
@@ -588,11 +603,76 @@ public class Main extends Activity{
    rim(c,17.6f,0xff7d7c78,0xffc3c4c3,0xff686967,0xffbebeb9,0xff7d7c78);
    circle(c,0,0,16.4f,0xff555557);circle(c,0,0,15.4f,0xff17171a);
    circle(c,0,0,14.2f,Color.BLACK);
+   if(theme==SILVER){
+    circle(c,0,0,40,0xff424247);
+    circle(c,0,0,39,0xff89898a);
+    shade(-38,38,0xff77777a,0xff49494c);
+    circle(c,0,0,38,white);finishPaint();
+    Paint type=new Paint(Paint.ANTI_ALIAS_FLAG);
+    type.setTextAlign(Paint.Align.CENTER);type.setTextSize(5.6f);
+    type.setColor(0xff19191c);
+    Path arc=new Path();
+    arc.addArc(new RectF(-26,-26,26,26),180,180);
+    c.drawTextOnPath("COMPACT DISC",arc,0,0,type);
+    arc.reset();arc.addArc(new RectF(-31,-31,31,31),180,-180);
+    c.drawTextOnPath("DIGITAL AUDIO",arc,0,0,type);
+    circle(c,0,0,19,0xff88888b);circle(c,0,0,18,0xff101012);
+    for(int i=0;i<3;i++){
+     c.drawArc(-17,-17,17,17,-86,112,true,type);
+     box(c,-1,-17,2,9,1,0xff48484b);c.rotate(120);
+    }
+    circle(c,0,0,7,0xff343438);circle(c,0,0,6,0xff19191d);
+   }
    return spindle;
+  }
+  float originX,originY,discX,discY,keyX,keyY,gearX,gearY,lcdX,lcdY;
+  final Paint silver=new Paint(Paint.ANTI_ALIAS_FLAG);
+  final Paint bodyPaint=new Paint();
+  final Paint legend=new Paint(Paint.ANTI_ALIAS_FLAG);
+  void portable(Canvas c){
+   originX=(getWidth()-(wide?680:340)*scale)/2;
+   originY=(getHeight()-(wide?340:704)*scale)/2;
+   discX=wide?166:170;discY=wide?170:264;
+   keyX=lcdX=wide?504:170;keyY=wide?240:612;lcdY=wide?137:524;
+   gearX=wide?645:300;gearY=wide?33:54;
+   if(silver.getShader()==null){
+    silver.setShader(new SweepGradient(0,0,new int[]{
+     0xfff5fcff,0xffeae2ca,0xffa6a6ac,0xff73757b,0xffdedddd,0xfffefeff,
+     0xffd6f3f4,0xffdcc9d6,0xffa1a0a1,0xfffaf1d7,0xfff5fcff,
+     0xffc9cbd1,0xff84878b,0xffd5d4d2,0xfffafafa,0xffd0f3ef,
+     0xffeed3e2,0xffa4a4a5,0xffcecccc,0xfffff3dc,0xfff5fcff},null));
+    bodyPaint.setShader(new RadialGradient(170,155,570,0xff39393c,0xff19191b,Shader.TileMode.CLAMP));
+    legend.setTextAlign(Paint.Align.CENTER);legend.setColor(0xffa5a5a8);legend.setTextSize(6.5f);
+   }
+   c.save();c.translate(originX,originY);c.scale(scale,scale);c.drawPaint(bodyPaint);
+   Song song=songs.isEmpty()?null:songs.get(index);
+   boolean on=live!=null&&live.playing();
+   long now=SystemClock.uptimeMillis();
+   if(on)angle=(angle+Math.min(50,now-last)*.028f*speed)%360;
+   last=now;
+   c.save();c.translate(discX,discY);
+   if(shell==null)hardware();
+   for(int i=0;i<8;i++)circle(c,0,7,156+i,0x12000000);
+   p.setColor(white);c.drawBitmap(shell,null,bounds,p);
+   c.save();c.rotate(angle);c.drawCircle(0,0,128,silver);c.restore();
+   if(spindle==null)spindle=makeSpindle();
+   p.setColor(white);c.drawBitmap(spindle,null,spindleBox,p);
+   c.drawBitmap(lid,null,bounds,p);c.restore();
+   int d=live!=null&&live.ready?live.duration():0;
+   int t=scrub>=0?(int)(scrub*d):d>0?live.position():0;
+   c.save();c.translate(lcdX,lcdY);c.scale(1.1f,1.1f);c.translate(-180,-475);
+   int saved=glassColor;glassColor=0xffc6c9ad;
+   try{lcd(c,song,on,t,d);}finally{glassColor=saved;c.restore();}
+   controls(c,on);
+   c.drawText("ANTI-SHOCK MEMORY SYSTEM",keyX,keyY+45,legend);
+   c.drawText("COMPACT DISC PLAYER",keyX,keyY+54,legend);
+   c.restore();
+   if(on)postInvalidateOnAnimation();else postInvalidateDelayed(200);
   }
   protected void onDraw(Canvas c){
    c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
+   if(theme==SILVER){portable(c);return;}
    if(theme!=0){
     swiss.draw(c,theme,songs.isEmpty()?null:songs.get(index),status);
     return;
@@ -655,16 +735,37 @@ public class Main extends Activity{
   });
   public boolean onTouchEvent(MotionEvent e){
    
-   if(theme!=0)return swiss.touch(e);
+   if(theme!=0&&theme!=SILVER)return swiss.touch(e);
    if(layout.editing)return layout.handle(e);
    int action=e.getActionMasked();
-   if(action==MotionEvent.ACTION_DOWN)activePart=layout.target(e);
-   if(activePart<0)return true;
-   float x=180+layout.localX(activePart,e.getX());
-   float y=layout.localY(activePart,e.getY())+(activePart==LayoutEditor.DISC?DISC_Y:
-     activePart==LayoutEditor.LCD?475:activePart==LayoutEditor.KEYS?KEYS_Y:GEAR_Y);
-   int k=activePart==LayoutEditor.GEAR?3:activePart==LayoutEditor.KEYS?key(x,y):-1;
-   if(activePart==LayoutEditor.GEAR&&action!=MotionEvent.ACTION_DOWN&&layout.target(e)!=activePart)k=-1;
+   float x,y;
+   int k;
+   if(theme==SILVER){
+    if(scale<=0)return true;
+    float u=(e.getX()-originX)/scale,v=(e.getY()-originY)/scale;
+    boolean gearHit=Math.hypot(u-gearX,v-gearY)<=25;
+    if(action==MotionEvent.ACTION_DOWN){
+     activePart=gearHit?LayoutEditor.GEAR:
+      Math.abs(u-keyX)<=122&&Math.abs(v-keyY)<=30?LayoutEditor.KEYS:
+      Math.abs(u-lcdX)<=144&&Math.abs(v-lcdY)<=50?LayoutEditor.LCD:
+      Math.hypot(u-discX,v-discY)<=158?LayoutEditor.DISC:-1;
+    }
+    if(activePart<0)return true;
+    x=180+u-discX;y=DISC_Y+v-discY;k=-1;
+    if(activePart==LayoutEditor.GEAR)k=gearHit?3:-1;
+    if(activePart==LayoutEditor.KEYS)k=key(180+(u-keyX)/PANEL_SCALE,KEYS_Y+(v-keyY)/PANEL_SCALE);
+    if(activePart==LayoutEditor.LCD){
+     x=180+(u-lcdX)/1.1f;y=475+(v-lcdY)/1.1f;
+    }
+   }else{
+    if(action==MotionEvent.ACTION_DOWN)activePart=layout.target(e);
+    if(activePart<0)return true;
+    x=180+layout.localX(activePart,e.getX());
+    y=layout.localY(activePart,e.getY())+(activePart==LayoutEditor.DISC?DISC_Y:
+      activePart==LayoutEditor.LCD?475:activePart==LayoutEditor.KEYS?KEYS_Y:GEAR_Y);
+    k=activePart==LayoutEditor.GEAR?3:activePart==LayoutEditor.KEYS?key(x,y):-1;
+    if(activePart==LayoutEditor.GEAR&&action!=MotionEvent.ACTION_DOWN&&layout.target(e)!=activePart)k=-1;
+  }
    if(action==MotionEvent.ACTION_CANCEL){pressed=startKey=-1;scrub=-1;invalidate();return true;}
    if(action==MotionEvent.ACTION_DOWN){
     startKey=pressed=k;released=-1;
@@ -681,7 +782,7 @@ public class Main extends Activity{
     invalidate();return true;
    }
    if(scrub>=0){
-    scrub=Math.max(0f,Math.min(1f,((x-180)/PANEL_SCALE+35)/90));
+    scrub=Math.max(0f,Math.min(1f,((x-180)/(theme==SILVER?1f:PANEL_SCALE)+35)/90));
     if(action==MotionEvent.ACTION_UP){
      if(live!=null&&live.ready)live.seek((int)(scrub*live.duration()));
      scrub=-1;
