@@ -17,7 +17,9 @@ final class DiscSurface {
         p.setShader(null);p.setAlpha(255);
     }
 
+    boolean lettering;
     private void text(Canvas c,String value,float x,float y,float height,float width,Typeface face) {
+        if(!lettering)return;
         p.setTypeface(face);p.setTextSize(height);p.setTextAlign(Paint.Align.CENTER);
         p.setTextScaleX(width/p.measureText(value));
         c.drawText(value,x,y,p);p.setTextScaleX(1);
@@ -47,10 +49,12 @@ final class DiscSurface {
             for(int j=0;j<3;j++){
                 p.setColor(0xfff5dcb8);c.drawRect(-221,64+j*7,221,67+j*7,p);
             }
+            if(lettering){
             c.save();c.translate(129,108);c.rotate(-16);
             p.setColor(0x57000000);c.drawRoundRect(-37,-16,39,19,3,3,p);
             p.setColor(0xfffdf1df);c.drawRoundRect(-38,-18,38,17,3,3,p);
             p.setColor(0xff292123);text(c,"Rp 3.500",0,5,14,61,Typeface.MONOSPACE);c.restore();
+            }
         }
         if(i==16){
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(14);
