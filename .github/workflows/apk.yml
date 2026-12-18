@@ -1,8 +1,8 @@
 name: DISK APK
 on:
   push:
-    branches: [main, feature/kasetip]
-    paths: ['release-0.21.0.txt']
+    branches: [main, feature/kasetip-flat]
+    paths: ['release-0.21.1.txt']
 permissions:
   contents: read
 jobs:
@@ -74,10 +74,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.21.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.21.0.apk
-          aapt dump badging DISK-0.21.0.apk | head -8
-          sha256sum DISK-0.21.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.21.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.21.1.apk
+          aapt dump badging DISK-0.21.1.apk | head -8
+          sha256sum DISK-0.21.1.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -117,7 +117,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.21.0.apk
+            DISK-0.21.1.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -161,7 +161,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.21.0.apk
+          adb install -g DISK-0.21.1.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -581,15 +581,28 @@ jobs:
           play=shot('TapePlay')
           touch(180,558)
           assert re.search('state=(2|PAUSED)',state())
-          touch(275,491)
-          seek=shot('TapeSeek')
-          assert ImageStat.Stat(ImageChops.difference(play,seek).crop((240,700,850,950))).mean[0]>3
+          def crop(im,x,y,w,h):
+              k=1920/740
+              return im.crop((round(540+(x-180)*k),round(y*k),round(540+(x+w-180)*k),round((y+h)*k)))
+          def black_area(im,x):
+              return sum(v<60 for v in crop(im,x,290,41,18).convert('L').getdata())
+          touch(42,491)
+          early=shot('TapeEarly')
+          touch(315,491)
+          late=shot('TapeLate')
+          assert black_area(early,136)>black_area(late,136)+500
+          assert black_area(late,183)>black_area(early,183)+500
+          assert ImageStat.Stat(ImageChops.difference(crop(early,90,281,36,36),crop(late,90,281,36,36))).mean[0]>2
           touch(228,558)
           assert not re.search('state=(3|PLAYING)',state())
-          touch(180,314)
-          tap('Smoke Amber')
-          amber=shot('TapeAmber')
-          assert ImageStat.Stat(ImageChops.difference(deck,amber).crop((180,590,900,1010))).mean[0]>10
+          designs=[]
+          for name in ['Blueprint','Signal','Sunset','Mint','Racing','Mono']:
+              touch(180,314)
+              tap('^'+name+'$')
+              face=crop(shot('Flat'+name),20,207,320,206)
+              for prev in designs:
+                  assert max(ImageStat.Stat(ImageChops.difference(prev,face)).mean)>10
+              designs.append(face)
           touch(330,25)
           tap('Tema pemutar')
           tap('Portable Silver')
@@ -646,5 +659,5 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.21.0 || gh release create v0.21.0 DISK-0.21.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.21.0 · Kasetip' --notes 'Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk enam desain. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.21.1 || gh release create v0.21.1 DISK-0.21.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.21.1 · Kasetip Flat' --notes 'Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk Mono, Blueprint, Signal, Sunset, Mint, dan Racing. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
 
