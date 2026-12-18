@@ -180,7 +180,7 @@ final class Swiss {
  private void disc(float x,float y){
   c.save();c.translate(x,y);
   dot(0,0,85,0xffa6a6a6);
-  if(current!=null&&mode!=1){drawDesign();c.restore();return;}
+  if(current!=null&&mode!=1){drawDesign();dot(0,0,12,bg);c.restore();return;}
   c.rotate(view.angle);
   face.setShader(silver);c.drawCircle(0,0,84,face);face.setShader(null);
   Bitmap b=info.artwork;
