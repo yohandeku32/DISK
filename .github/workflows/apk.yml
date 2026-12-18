@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main, feature/kasetip]
-    paths: ['release-0.21.0.txt', '.github/workflows/apk.yml']
+    paths: ['release-0.21.0.txt']
 permissions:
   contents: read
 jobs:

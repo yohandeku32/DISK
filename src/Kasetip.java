@@ -81,13 +81,13 @@ final class Kasetip {
   box(c,11,203,338,214,8,black);box(c,12,204,336,212,7,paper);
   box(c,21,214,318,196,12,0xffaba69d);
   box(c,21,211,318,196,12,black);box(c,23,213,314,192,11,bodies[skin]);
-  if(skin==2)for(int i=216;i<401;i+=2)box(c,27,i,306,.7f,0x40ffffff);
+  if(skin==2)for(int i=216;i<401;i+=2)box(c,27,i,306,.7f,0,0x40ffffff);
   if(skin==1||skin==5){
    for(int i=0;i<6;i++)box(c,32+i*53,224,31,156,5,0x27ffffff);
    for(int i=0;i<2;i++){dot(c,49+i*262,376,11,black);dot(c,49+i*262,376,8,hubs[skin]);}
   }
   box(c,45,221,270,39,4,paper);
-  for(int i=0;i<3;i++)box(c,54,231+i*8,252,.6f,0xffb5ac9b);
+  for(int i=0;i<3;i++)box(c,54,231+i*8,252,.6f,0,0xffb5ac9b);
   box(c,45,253,270,2,0,red);
   if(skin==3||skin==4){
    for(int i=0;i<4;i++)box(c,23,264+i*22,314,22,0,
