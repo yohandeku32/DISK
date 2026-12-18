@@ -522,7 +522,7 @@ public class Main extends Activity{
      invalidate();
      android.widget.Toast.makeText(Main.this,swiss.badges?"Badge aktif":"Badge nonaktif",0).show();
     }
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.1").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
