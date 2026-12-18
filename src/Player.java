@@ -37,7 +37,12 @@ public class Player extends Service {
  boolean active,wanted;
  int duration(){return ready?(int)Math.max(0,mp.getLength()):0;}
  int position(){return ready?(int)Math.max(0,mp.getTime()):0;}
+ Vinyl scratching;
+ void stopScratch(){
+  if(scratching!=null){scratching.stop();scratching=null;}
+ }
  void closeTrack(){
+  stopScratch();
   active=ready=wanted=false;
   if(mp!=null){mp.setEventListener(null);mp.release();mp=null;}
   if(fd!=null){try{fd.close();}catch(java.io.IOException ignored){}fd=null;}
@@ -96,7 +101,7 @@ public class Player extends Service {
     if(current!=mp)return;
     switch(event.type){
      case org.videolan.libvlc.MediaPlayer.Event.Playing:
-      ready=true;active=true;if(!wanted)current.pause();update();break;
+      ready=true;active=true;if(!wanted||scratching!=null)current.pause();update();break;
      case org.videolan.libvlc.MediaPlayer.Event.Paused:
       active=false;update();break;
      case org.videolan.libvlc.MediaPlayer.Event.LengthChanged:
@@ -112,14 +117,15 @@ public class Player extends Service {
  }
  void fail(){closeTrack();android.widget.Toast.makeText(this,"Tidak dapat membaca audio. Periksa izin atau berkas lagu.",0).show();stopSelf();}
  void play(){
+  stopScratch();
   if(mp==null)return;
   resume=false;
   if(audio.requestAudioFocus(focus)==AudioManager.AUDIOFOCUS_REQUEST_GRANTED){wanted=true;mp.play();}
   else android.widget.Toast.makeText(this,"Audio sedang digunakan aplikasi lain",0).show();
   update();
  }
- void pause(){resume=false;wanted=false;if(mp!=null&&active){mp.pause();active=false;update();}}
- void seek(int p){if(ready){mp.setTime(p);update();}}
+ void pause(){stopScratch();resume=false;wanted=false;if(mp!=null&&active){mp.pause();active=false;update();}}
+ void seek(int p){stopScratch();if(ready){mp.setTime(p);update();}}
  void update(){
   Song s=songs.get(index);
   session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,s.title).putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist).putLong(MediaMetadata.METADATA_KEY_DURATION,ready?duration():0).build());

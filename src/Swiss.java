@@ -33,7 +33,9 @@ final class Swiss {
  private static final ThreadPoolExecutor reader=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,
     new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
  static {reader.allowCoreThreadTimeOut(true);}
- Swiss(Main host,Main.Panel view){spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
+ boolean badges;
+ private final Vinyl vinyl;
+ Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
 
  static final class Info {
   String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
@@ -291,7 +293,8 @@ final class Swiss {
   refreshLabels();
   boolean on=live!=null&&live.playing();
   long now=SystemClock.uptimeMillis();
-  if(on)view.angle=(view.angle+Math.min(50,now-view.last)*.028f*view.speed)%360;
+  if(spinning&&(live==null||live.scratching!=vinyl||current!=song))endSpin(false);
+  if(on&&!spinning)view.angle=(view.angle+Math.min(50,now-view.last)*.028f*view.speed)%360;
   view.last=now;
   int w=view.getWidth(),h=view.getHeight();
   landscape=w>h;
@@ -331,14 +334,15 @@ final class Swiss {
   dot(220,step*4.5f,5,accent);text(on?"PLAYING":"PAUSED",235,step*4.5f+5,14,mono,110);
   c.translate(0,row);line(0,0,360,0,.65f,rule);
   int d=live!=null&&live.ready?live.duration():info.duration;
-  int t=seek>=0?(int)(seek*d):live!=null&&live.ready?Math.min(d,live.position()):0;
+  int t=spinning?(int)positionMs:seek>=0?(int)(seek*d):live!=null&&live.ready?Math.min(d,live.position()):0;
+  if(current!=null&&d>0&&host.visible)vinyl.prepare(current.uri,t,d);
   float end=18+(d>0?324f*t/d:0);
   line(18,24,342,24,2,0x66888888);line(18,24,end,24,2.5f,fg);dot(end,24,5.5f,accent);
   if(t/1000!=second||d!=length){
    second=t/1000;length=d;elapsed=view.time(t);remaining="−"+view.time(Math.max(0,d-t));
   }
   text(elapsed,18,49,13,mono,120);text(remaining,342-remaining.length()*7.84f,49,13,mono,120);
-  if(!info.quality.isEmpty()){
+  if(badges&&!info.quality.isEmpty()){
    pen.setColor(fg);
    pen.setStyle(Paint.Style.STROKE);
    pen.setStrokeWidth(1.15f);
@@ -354,7 +358,7 @@ final class Swiss {
   text("UP NEXT",47,170,13,mono,75);
   text(next,132,170,13,mono,210);
   c.restore();c=null;
-  if(on||fading)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
+  if(on||fading||spinning)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
  }
  private String track="",next="",elapsed="",remaining="";
  private int second=-1,length=-1,number=-1,total=-1;
@@ -388,13 +392,69 @@ final class Swiss {
   if(local>=190)return -1;
   return x<47?2:10;
  }
+ private boolean spinning,armed,wasPlaying;
+ private double previous,positionMs,travel;
+ private int startMs,limit;
+ private float anchorAngle;
+ void endSpin(boolean commit){
+  armed=false;
+  if(!spinning)return;
+  spinning=false;vinyl.stop();down=-1;
+  if(live!=null&&live.scratching==vinyl){
+   live.scratching=null;
+   live.seek(commit?(int)positionMs:startMs);
+   if(wasPlaying)live.play();
+   else live.audio.abandonAudioFocusRequest(live.focus);
+  }
+  if(!commit)view.angle=anchorAngle;
+  view.invalidate();
+ }
+ private boolean spin(MotionEvent e,float x,float y,int action){
+  double dx=x-(landscape?459:99),dy=y-(landscape?95:359+extra*.79f);
+  double angle=Math.toDegrees(Math.atan2(dy,dx));
+  boolean outsideHub=Math.hypot(dx,dy)>14;
+  if(action==MotionEvent.ACTION_DOWN){
+   armed=outsideHub;previous=angle;travel=0;
+   view.discTaps.onTouchEvent(e);return true;
+  }
+  if(action==MotionEvent.ACTION_POINTER_DOWN){endSpin(false);down=-1;cancelTap(e);return true;}
+  if(action==MotionEvent.ACTION_MOVE){
+   if(!outsideHub){armed=false;return true;}
+   double turn=armed?Platter.delta(previous,angle):0;
+   previous=angle;armed=true;
+   if(!spinning){
+    travel+=turn;
+    if(Math.abs(travel)<5)return true;
+    cancelTap(e);
+    if(live==null||!live.ready||current==null||current!=songs.get(index)||(limit=live.duration())<=0){down=-1;return true;}
+    wasPlaying=live.wanted;
+    if(!wasPlaying&&live.audio.requestAudioFocus(live.focus)!=android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED){down=-1;return true;}
+    startMs=live.position();positionMs=startMs;anchorAngle=view.angle;
+    live.scratching=vinyl;spinning=true;
+    if(wasPlaying)live.mp.pause();
+    vinyl.start(current.uri,startMs);turn=travel;
+   }
+   view.angle=(float)((view.angle+turn+360)%360);
+   positionMs=Platter.move(positionMs,turn,limit);
+   vinyl.move(positionMs);view.postInvalidateOnAnimation();return true;
+  }
+  if(action==MotionEvent.ACTION_UP){
+   if(spinning)endSpin(true);else view.discTaps.onTouchEvent(e);
+   down=-1;
+  }
+  return true;
+ }
+ private void cancelTap(MotionEvent e){
+  MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
+  view.discTaps.onTouchEvent(cancel);cancel.recycle();
+ }
  private int down=-1;
  boolean touch(MotionEvent e){
   float x=(e.getX()-left)/unit,y=(e.getY()-top)/unit;
   int action=e.getActionMasked(),target=hit(x,y);
   if(action==MotionEvent.ACTION_DOWN)down=target;
-  if(action==MotionEvent.ACTION_CANCEL){seek=-1;down=-1;view.invalidate();return true;}
-  if(down==3&&!songs.isEmpty())return view.discTaps.onTouchEvent(e);
+  if(action==MotionEvent.ACTION_CANCEL){if(down==3)cancelTap(e);endSpin(false);seek=-1;down=-1;view.invalidate();return true;}
+  if(down==3&&!songs.isEmpty())return spin(e,x,y,action);
   if(down==4&&live!=null&&live.ready){
    seek=Math.min(1,Math.max(0,(x-(landscape?360:0)-18)/324));
    if(action==MotionEvent.ACTION_UP){live.seek((int)(seek*live.duration()));seek=-1;}

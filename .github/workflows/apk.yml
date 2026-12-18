@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main]
-    paths: ['release-0.19.3.txt']
+    paths: ['release-0.20.0.txt']
 permissions:
   contents: read
 jobs:
@@ -32,12 +32,19 @@ jobs:
                 assert AudioQuality.badge(codec,24).equals("HI-RES");
                 assert AudioQuality.badge(codec,0).isEmpty();
               }
+              assert Platter.delta(179,-179)==2;
+              assert Platter.delta(-179,179)==-2;
+              assert Platter.move(5000,-360,9000)==3200;
+              assert Platter.move(5000,360,9000)==6800;
+              assert Platter.move(100,-90,9000)==0;
+              assert Platter.move(8900,90,9000)==8999;
+              assert Platter.sample(new short[]{200,100},0,.5)==150;
               assert AudioQuality.badge("AAC",24).isEmpty();
               assert DiscText.first("AC/DC").equals("AC/DC");
             }
           }
           JAVA
-          javac -d "$RUNNER_TEMP" src/DiscText.java src/AudioQuality.java "$RUNNER_TEMP/Check.java"
+          javac -d "$RUNNER_TEMP" src/DiscText.java src/AudioQuality.java src/Platter.java "$RUNNER_TEMP/Check.java"
           java -ea -cp "$RUNNER_TEMP" id.deku.disk.Check
           bash prepare-fonts.sh
           gradle assembleRelease --no-daemon
@@ -50,10 +57,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.19.3.apk aligned.apk
-          apksigner verify --verbose DISK-0.19.3.apk
-          aapt dump badging DISK-0.19.3.apk | head -8
-          sha256sum DISK-0.19.3.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.20.0.apk
+          aapt dump badging DISK-0.20.0.apk | head -8
+          sha256sum DISK-0.20.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -92,7 +99,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.19.3.apk
+            DISK-0.20.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -136,7 +143,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.19.3.apk
+          adb install -g DISK-0.20.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -494,6 +501,13 @@ jobs:
           settings_item('Warna aksen')
           tap('Biru')
           blue=shot('SwissBlue')
+          for state in ['On','Off']:
+              sp.check_call(['adb','shell','input','tap','990','80'])
+              tap('Badge Hi-Res .*'+state)
+              time.sleep(1)
+          for a,b in [(160,435),(435,160)]:
+              sp.check_call(['adb','shell','input','swipe',str(a),'955',str(b),'955','420'])
+              time.sleep(1)
           assert sum(b-r>90 for r,g,b in blue.crop((35,160,110,260)).getdata())>120
           PY
           adb shell dumpsys media_session | grep -E 'state=(3|PLAYING)'
@@ -573,9 +587,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Onyx
-      - name: Publish Swiss Audio Badges
+      - name: Publish Swiss Vinyl Scratch
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.19.3 || gh release create v0.19.3 DISK-0.19.3.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.19.3 · Swiss Audio Badges' --notes 'Swiss > Piringan CD dan rotasi > Gaya CD > S • Mono A (adaptif). Warna mengikuti tema, ukiran sesuai metadata. HI-RES untuk audio lossless 24 bit ke atas, LOSSLESS untuk 16 bit. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.20.0 || gh release create v0.20.0 DISK-0.20.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.0 · Swiss Vinyl Scratch' --notes 'Swiss: putar piringan searah jarum jam untuk maju atau berlawanan untuk mundur dengan pratinjau scratch. Pengaturan > Badge Hi-Res / Lossless. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
