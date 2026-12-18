@@ -77,6 +77,7 @@ final class Labels {
         fit(c,artist,letters,0,0,w*.96f,h*.81f);
         c.restore();
     }
+    void lettering(boolean enabled){surface.lettering=enabled;}
     void draw(Canvas c,int i,String artist,String title,boolean writing,boolean numbers){
         if(note<0)next();
         drawDesign(c,i,artist,title,writing,numbers,note);
@@ -84,7 +85,7 @@ final class Labels {
     void drawDesign(Canvas c,int i,String artist,String title,boolean writing,boolean numbers,int n){
         c.save();c.scale(128f/220,128f/220);
         surface.draw(c,i);
-        if(writing){
+        if(surface.lettering&&writing){
             String a=artist==null||artist.trim().isEmpty()||artist.equalsIgnoreCase("<unknown>")?
                 "DISK":DiscText.first(artist.trim());
             pen.setColor(DiscSurface.lightInk(i)?0xedece9e4:
