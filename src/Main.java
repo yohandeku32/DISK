@@ -22,7 +22,7 @@ public class Main extends Activity{
   panel.invalidate();
  }
  protected void onPause(){
-  visible=false;panel.swiss.endSpin(false);panel.swiss.spectrum.stop();super.onPause();
+  visible=false;panel.deck.cancel();panel.swiss.endSpin(false);panel.swiss.spectrum.stop();super.onPause();
  }
  protected void onDestroy(){panel.swiss.spectrum.destroy();super.onDestroy();}
 
@@ -455,7 +455,8 @@ public class Main extends Activity{
   static final int SILVER=4;
   int theme=prefs.getInt("playerTheme",0);
   final Swiss swiss=new Swiss(Main.this,this);
-  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark","Swiss AMOLED","Portable Silver"};
+  final Kasetip deck=new Kasetip(Main.this,this);
+  final String[] themes={"Graphite","Swiss Audio Light","Swiss Audio Dark","Swiss AMOLED","Portable Silver","Kasetip"};
   void chooseTheme(){
    new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme,(dialog,n)->{
     if((theme==SILVER)!=(n==SILVER)){shell=lid=spindle=null;lastDraw=0;}
@@ -500,6 +501,7 @@ public class Main extends Activity{
    }).show();
   }
   void settings(){
+   if(theme==5){deck.settings();return;}
    String[] entries={"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Warna latar","Warna LCD","Edit tampilan","Tema pemutar • "+themes[theme],"Info DISK"};
    if(theme!=0)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Badge Hi-Res / Lossless • "+(swiss.badges?"On":"Off"),"Info DISK"};
    if(theme==SILVER)entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Tema pemutar • Portable Silver","Info DISK"};
@@ -522,7 +524,7 @@ public class Main extends Activity{
      invalidate();
      android.widget.Toast.makeText(Main.this,swiss.badges?"Badge aktif":"Badge nonaktif",0).show();
     }
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.20.2").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
+    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.21.0").setMessage("Pemutar pribadi • LibVLC • DSEG\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
    }).show();
   }
   Bitmap printed,source;
@@ -697,6 +699,7 @@ public class Main extends Activity{
   protected void onDraw(Canvas c){
    c.drawColor(backdrop);wide=getWidth()>getHeight();
    scale=wide?Math.min(getWidth()/680f,getHeight()/340f):Math.min(getWidth()/340f,getHeight()/704f);
+   if(theme==5){deck.draw(c);return;}
    if(theme==SILVER){portable(c);return;}
    if(theme!=0){
     swiss.draw(c,theme,songs.isEmpty()?null:songs.get(index),status);
@@ -759,6 +762,7 @@ public class Main extends Activity{
   });
   public boolean onTouchEvent(MotionEvent e){
    
+   if(theme==5)return deck.touch(e);
    if(theme!=0&&theme!=SILVER)return swiss.touch(e);
    if(layout.editing)return layout.handle(e);
    int action=e.getActionMasked();

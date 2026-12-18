@@ -86,6 +86,12 @@ final class Spectrum {
    }
   }
  };
+ float meter(int start){
+  if(mode==3||!host.allowed)return 0;
+  float peak=0;
+  for(int i=start;i<start+24;i++)peak=Math.max(peak,levels[i]);
+  return peak;
+ }
  boolean draw(Canvas c,boolean playing,float base,float height,int fg,int red){
   if(mode==3||!host.visible||!host.allowed){stop();return false;}
   if(playing)start();else stop();
@@ -142,3 +148,4 @@ final class Spectrum {
   return max>.003f;
  }
 }
+

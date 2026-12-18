@@ -1,8 +1,8 @@
 name: DISK APK
 on:
   push:
-    branches: [main]
-    paths: ['release-0.20.2.txt']
+    branches: [main, feature/kasetip]
+    paths: ['release-0.21.0.txt', 'src/Kasetip.java', 'src/Tape.java', '.github/workflows/apk.yml']
 permissions:
   contents: read
 jobs:
@@ -62,6 +62,8 @@ jobs:
           javac -d "$RUNNER_TEMP" src/DiscText.java src/AudioQuality.java src/Platter.java "$RUNNER_TEMP/Check.java"
           java -ea -cp "$RUNNER_TEMP" id.deku.disk.Check
           bash prepare-fonts.sh
+          javac -d /tmp/tape src/Tape.java checks/TapeTest.java
+          java -ea -cp /tmp/tape id.deku.disk.TapeTest
           gradle assembleRelease --no-daemon
           cp build/outputs/apk/release/*-unsigned.apk aligned.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -72,10 +74,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.20.2.apk aligned.apk
-          apksigner verify --verbose DISK-0.20.2.apk
-          aapt dump badging DISK-0.20.2.apk | head -8
-          sha256sum DISK-0.20.2.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.21.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.21.0.apk
+          aapt dump badging DISK-0.21.0.apk | head -8
+          sha256sum DISK-0.21.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -115,7 +117,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.20.2.apk
+            DISK-0.21.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -159,7 +161,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.20.2.apk
+          adb install -g DISK-0.21.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -564,6 +566,32 @@ jobs:
               return Image.open(name+'.png').convert('RGB')
           sp.check_call(['adb','shell','input','tap','990','80'])
           tap('Tema pemutar')
+          tap('Kasetip')
+          def touch(x,y):
+              sp.check_call(['adb','shell','input','tap',str(round(540+(x-180)*1920/740)),str(round(y*1920/740))])
+              time.sleep(.8)
+          deck=shot('Kasetip')
+          assert deck.getpixel((30,20))[0]>230
+          touch(228,558)
+          touch(132,558)
+          time.sleep(3)
+          def state():
+              return sp.check_output(['adb','shell','dumpsys','media_session']).decode()
+          assert re.search('state=(3|PLAYING)',state())
+          play=shot('TapePlay')
+          touch(180,558)
+          assert re.search('state=(2|PAUSED)',state())
+          touch(275,491)
+          seek=shot('TapeSeek')
+          assert ImageStat.Stat(ImageChops.difference(play,seek).crop((240,700,850,950))).mean[0]>3
+          touch(228,558)
+          assert not re.search('state=(3|PLAYING)',state())
+          touch(180,314)
+          tap('Smoke Amber')
+          amber=shot('TapeAmber')
+          assert ImageStat.Stat(ImageChops.difference(deck,amber).crop((180,590,900,1010))).mean[0]>10
+          touch(330,25)
+          tap('Tema pemutar')
           tap('Portable Silver')
           silver=shot('PortableSilver')
           assert 15<silver.getpixel((30,20))[0]<70
@@ -604,6 +632,7 @@ jobs:
           name: Stereo-test
           path: '*.png'
   publish:
+    if: github.ref == 'refs/heads/main'
     needs: stereo
     runs-on: ubuntu-latest
     permissions:
@@ -612,9 +641,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Onyx
-      - name: Publish Stereo Vinyl Scratch
+      - name: Publish Kasetip
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.20.2 || gh release create v0.20.2 DISK-0.20.2.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.20.2 · Stereo Vinyl Scratch' --notes 'Swiss: scratch stereo 48 kHz, reverse pelan lebih jelas, perubahan arah diperhalus. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.21.0 || gh release create v0.21.0 DISK-0.21.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.21.0 · Kasetip' --notes 'Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk enam desain. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+
