@@ -1,0 +1,1 @@
+Restrict Swiss library touch targets in portrait and landscape
