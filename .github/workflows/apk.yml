@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main, feature/kasetip]
-    paths: ['release-0.21.0.txt', 'src/Kasetip.java', 'src/Tape.java', '.github/workflows/apk.yml']
+    paths: ['release-0.21.0.txt', '.github/workflows/apk.yml']
 permissions:
   contents: read
 jobs:
@@ -122,7 +122,7 @@ jobs:
   stereo:
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 16
     steps:
       - uses: actions/download-artifact@v4
         with:
