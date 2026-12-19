@@ -9,7 +9,8 @@ import java.util.*;
 public class Player extends Service {
  static class Song {
   Uri uri; String title,artist;
-  Song(Uri u,String t,String a){uri=u;title=t;artist=a;}
+  final int length;
+  Song(Uri u,String t,String a,int ms){uri=u;title=t==null?"—":t;artist=a==null?"—":a;length=ms;}
   public String toString(){return title+"\n"+artist;}
  }
  static List<Song> songs=new ArrayList<>();
