@@ -18,6 +18,8 @@ final class TrackIndex extends LinearLayout {
  final ArrayList<Integer> ids=new ArrayList<>();
  final SeekBar progress;
  final View disc;
+ final android.animation.ValueAnimator spin=android.animation.ValueAnimator.ofFloat(0f,360f);
+ final String[] levels={"▂▆▄","▄▃▆","▆▄▂","▃▆▃"};
  int selected=-1;
  boolean running,reverse,seeking;
  final BaseAdapter adapter=new BaseAdapter(){
@@ -153,6 +155,10 @@ final class TrackIndex extends LinearLayout {
     p.setStyle(Paint.Style.FILL);
    }
   };
+  spin.setInterpolator(new android.view.animation.LinearInterpolator());
+  spin.setDuration(Math.round(360f/(.028f*main.panel.speed)));
+  spin.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+  spin.addUpdateListener(a->disc.setRotation(main.panel.angle+(float)a.getAnimatedValue()));
   mini.addView(disc,dp(44),dp(44));
   LinearLayout info=stack(mini);info.setPadding(dp(10),0,dp(4),0);
   title=text(info,"",14,true,-1);artist=text(info,"",12,false,-1);
@@ -209,6 +215,14 @@ final class TrackIndex extends LinearLayout {
     title.setText(s==null?"DISK":s.title.toUpperCase(Locale.ROOT));artist.setText(s==null?"":s.artist);
     play.setText(on?"Ⅱ":"▶");play.setContentDescription(on?"Jeda":"Putar");
    }
+   if(on&&host.visible){
+    if(!spin.isStarted())spin.start();
+    int pos=list.getFirstVisiblePosition();
+    for(int k=0;k<list.getChildCount();k++){
+     if(pos+k<ids.size()&&ids.get(pos+k)==index&&list.getChildAt(k) instanceof Row)
+      ((Row)list.getChildAt(k)).bars.setText(levels[(int)(android.os.SystemClock.uptimeMillis()/250%4)]);
+    }
+   }else stopSpin();
    int d=live==null?0:live.duration(),t=live==null?0:live.position();
    progress.setEnabled(d>0);
    if(!seeking)progress.setProgress(d>0?(int)(1000f*t/d):0);
@@ -216,6 +230,9 @@ final class TrackIndex extends LinearLayout {
    postDelayed(this,250);
   }
  };
+ void stopSpin(){
+  if(spin.isStarted()){host.panel.angle=disc.getRotation()%360;spin.cancel();}
+ }
  protected void onAttachedToWindow(){super.onAttachedToWindow();post(tick);}
- protected void onDetachedFromWindow(){removeCallbacks(tick);super.onDetachedFromWindow();}
+ protected void onDetachedFromWindow(){removeCallbacks(tick);stopSpin();super.onDetachedFromWindow();}
 }
