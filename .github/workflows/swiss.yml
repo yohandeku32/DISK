@@ -1,8 +1,8 @@
-name: Durasi Minimum APK
+name: Orbit APK
 on:
   push:
-    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/duration-filter, main]
-    paths: ['release-0.27.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
+    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/orbit-icon, main]
+    paths: ['release-0.28.0.txt', 'src/**', 'res/**', 'AndroidManifest.xml', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
 jobs:
@@ -77,10 +77,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.27.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.27.0.apk
-          aapt dump badging DISK-0.27.0.apk | head -8
-          sha256sum DISK-0.27.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.28.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.28.0.apk
+          aapt dump badging DISK-0.28.0.apk | head -8
+          sha256sum DISK-0.28.0.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
           grep -F "Lid/deku/disk/AccentPicker;" classes.txt
@@ -91,7 +91,7 @@ jobs:
         with:
           name: DISK-Swiss
           path: |
-            DISK-0.27.0.apk
+            DISK-0.28.0.apk
             SHA256SUMS
   publish:
     if: github.ref == 'refs/heads/main'
@@ -103,20 +103,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Swiss
-      - name: Publish and verify Durasi Minimum
+      - name: Publish and verify Orbit
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.27.0 DISK-0.27.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.27.0 · Durasi Minimum' --notes 'Pengaturan → Durasi minimum. Pilih 20 atau 30 detik, lalu pindai ulang. File asli tetap tersimpan. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
-          gh release download v0.27.0 -p DISK-0.27.0.apk -D verify
+          gh release create v0.28.0 DISK-0.28.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.28.0 · Orbit' --notes 'Ikon Orbit adaptif dengan tiga lengkungan ivory dan titik merah-oranye. Mendukung ikon bertema Android. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.28.0 -p DISK-0.28.0.apk -D verify
           cp SHA256SUMS verify/
           cd verify
           sha256sum -c SHA256SUMS
   resume-test:
-    if: github.ref == 'refs/heads/feature/duration-filter'
+    if: github.ref == 'refs/heads/feature/orbit-icon'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 14
@@ -127,7 +127,7 @@ jobs:
       - name: Prepare local audio
         run: |
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
-          pip install imageio-ffmpeg==0.6.0
+          pip install imageio-ffmpeg==0.6.0 pillow
           ff=$(python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())")
           "$ff" -f lavfi -i color=c=red:s=480x480 -frames:v 1 red.jpg
           "$ff" -f lavfi -i color=c=blue:s=480x480 -frames:v 1 blue.jpg
@@ -137,10 +137,48 @@ jobs:
           cat > check.sh <<'SCRIPT'
           set -eu
           trap 'adb logcat -d -s DISK:I AndroidRuntime:E; adb shell dumpsys media_session | grep -E "state=|description=" || true' EXIT
-          adb install -g DISK-0.27.0.apk
+          adb install -g DISK-0.28.0.apk
           adb shell wm size 720x1560
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm dismiss-keyguard
+          adb shell input keyevent KEYCODE_HOME
+          sleep 4
+          adb shell wm density 320
+          sleep 4
+          for start in 1040 850 1150 700; do
+            adb shell input keyevent KEYCODE_HOME
+            sleep 1
+            adb shell input swipe 320 "$start" 320 120 220
+            sleep 3
+            adb shell uiautomator dump /sdcard/icons.xml
+            if adb shell cat /sdcard/icons.xml | grep -qi DISK; then break; fi
+            adb shell input keyevent KEYCODE_ALL_APPS
+            sleep 2
+            adb shell uiautomator dump /sdcard/icons.xml
+            if adb shell cat /sdcard/icons.xml | grep -qi DISK; then break; fi
+          done
+          adb exec-out screencap -p > launcher.png
+          adb pull /sdcard/icons.xml icons.xml
+          python3 - <<'PY'
+          from PIL import Image
+          import re,xml.etree.ElementTree as ET
+          im=Image.open('launcher.png').convert('RGB')
+          nodes=list(ET.parse('icons.xml').iter('node'))
+          print([n.get('text') for n in nodes])
+          for node in nodes:
+              if 'DISK' not in (node.get('text','')+node.get('content-desc','')).upper(): continue
+              x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
+              px=[im.getpixel((i,j)) for j in range(y,b) for i in range(x,r)]
+              orange=sum(a>215 and 35<b<110 and c<85 for a,b,c in px)
+              ivory=sum(a>225 and b>225 and c>210 for a,b,c in px)
+              black=sum(max(rgb)<35 for rgb in px)
+              print('Orbit pixels',orange,ivory,black)
+              if min(orange,ivory,black)>12: break
+          else: raise AssertionError('Orbit icon missing in app drawer')
+          PY
+          adb shell input keyevent KEYCODE_HOME
+          adb shell wm density reset
+          sleep 3
           for f in AAshort.flac AlphaALAC.m4a BetaFLAC.flac; do
             adb push "$f" /sdcard/Music/
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$f
