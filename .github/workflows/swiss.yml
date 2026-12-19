@@ -1,7 +1,7 @@
 name: Swiss Index APK
 on:
   push:
-    branches: [feature/swiss-index, main]
+    branches: [feature/swiss-index, feature/mono-only, main]
     paths: ['release-0.23.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
@@ -79,7 +79,8 @@ jobs:
           sha256sum DISK-0.23.0.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
-          if grep -E 'Lid/deku/disk/(Kasetip|BackgroundPicker|LayoutEditor|Tape|Stereo)' classes.txt; then exit 1; fi
+          if unzip -Z1 aligned.apk | grep -E 'assets/(discs.webp|DiskInk.ttf|Kalam-Bold.ttf|PermanentMarker-Regular.ttf)'; then exit 1; fi
+          if grep -E 'Lid/deku/disk/(Kasetip|BackgroundPicker|LayoutEditor|Tape|Stereo|DiscSurface|DiscText|Labels)' classes.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Swiss

@@ -73,29 +73,9 @@ public class Main extends Activity{
  }
  class Panel extends View{
   Panel(){super(Main.this);}
-  Paint p=new Paint(7);
-  int white=-1;
   float angle;long last;
-  void circle(Canvas c,float x,float y,float r,int color){p.setColor(color);c.drawCircle(x,y,r,p);}
   String time(int ms){return String.format(Locale.US,"%02d:%02d",ms/60000,ms/1000%60);}
-  void finishPaint(){p.setShader(null);p.setStyle(Paint.Style.FILL);}
-  void shade(float a,float b,int... colors){
-   p.setShader(new LinearGradient(0,a,0,b,colors,null,Shader.TileMode.CLAMP));
-  }
-  void rim(Canvas c,float radius,int... colors){
-   p.setShader(new SweepGradient(0,0,colors,null));circle(c,0,0,radius,white);finishPaint();
-  }
-  final Random shuffle=new Random();
   float speed=prefs.getInt("rpm",20)/10f;
-  int nextStyle(ArrayList<Integer> bag,int style){
-   if(bag.isEmpty()){
-    for(int i=0;i<modes.length-2;i++)bag.add(i);
-    Collections.shuffle(bag,shuffle);
-   }
-   if(bag.size()>1&&bag.get(0)==style)Collections.swap(bag,0,1);
-   return bag.remove(0);
-  }
-  final String[] modes={"Acak • A–R","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition","G • Ocean Blue","H • Cherry Red","I • Frosted White","J • Emerald Green","K • Lavender","L • Carbon Black","M • Vintage Orange","N • Crystal Clear","O • Midnight Blue","P • Sakura Pink","Q • Retro Stripe","R • Platinum"};
   int savedTheme=prefs.getInt("playerTheme",1);
   int theme=savedTheme>=1&&savedTheme<=3?savedTheme:1;
   final Swiss swiss=new Swiss(Main.this,this);
@@ -112,81 +92,6 @@ public class Main extends Activity{
    settingsPage=new SwissSettings(Main.this);
    setContentView(settingsPage);
   }
-  final Paint sheen=new Paint(7);
-  void finishDisc(Canvas c){
-   // Bake print grain and hairline scratches once per cover, beneath the hub.
-   Random noise=new Random(1907);
-   Paint hair=new Paint(1);
-   hair.setStyle(Paint.Style.STROKE);hair.setStrokeCap(Paint.Cap.ROUND);
-   for(int j=0;j<19000;j++){
-    hair.setColor(noise.nextBoolean()?0x28ffffff:0x22000000);
-    hair.setStrokeWidth(.32f);
-    c.drawPoint(noise.nextFloat()*256-128,noise.nextFloat()*256-128,hair);
-   }
-   for(int j=0;j<115;j++){
-    c.save();c.rotate(noise.nextFloat()*360);
-    float r=48+noise.nextFloat()*77,len=2+noise.nextFloat()*12;
-    hair.setStrokeWidth(.15f+noise.nextFloat()*.22f);
-    hair.setColor(0x19000000);float slope=noise.nextFloat()*5-2.5f;
-    c.drawLine(r,0,r+slope,len,hair);
-    hair.setColor(j%6==0?0x70ffffff:0x38ffffff);
-    c.drawLine(r+.28f,0,r+slope+.28f,len,hair);c.restore();
-   }
-   for(int j=0;j<38;j++){
-    float r=48+noise.nextFloat()*79;
-    hair.setStrokeWidth(.24f);hair.setColor(0x32ffffff);
-    c.drawArc(-r,-r,r,r,noise.nextFloat()*360,2+noise.nextFloat()*14,false,hair);
-   }
-   if(sheen.getShader()==null) sheen.setShader(new SweepGradient(0,0,
-    new int[]{0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0,0,0,0x1577ddff,0x32ffffff,0x16ffd982,0,0},
-    new float[]{0,.09f,.14f,.16f,.18f,.21f,.42f,.45f,.51f,.64f,.66f,.68f,.71f,1}));
-  }
-  final Bitmap matrixMark=Bitmap.createBitmap(544,544,Bitmap.Config.ARGB_8888);
-  final RectF markBox=new RectF(-34,-34,34,34);
-  final Random serials=new Random();
-  Song markedSong;
-  Bitmap spindle;
-  void engrave(Song song){
-   markedSong=song;
-   matrixMark.eraseColor(0);
-   Canvas c=new Canvas(matrixMark);
-   c.translate(272,272);c.scale(8,8);
-   Paint type=new Paint(7);
-   type.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.BOLD));
-   type.setTextSize(4.8f);type.setLetterSpacing(.054f);
-   String code=String.format(Locale.US,"%04d %04d",serials.nextInt(10000),serials.nextInt(10000));
-   Path arc=new Path();arc.addArc(new RectF(-26,-26,26,26),180,180);
-   float left=(26*(float)Math.PI-type.measureText(code))/2;
-   type.setColor(0xff252528);
-   c.drawTextOnPath(code,arc,left,0,type);
-   c.rotate(19);
-   for(int i=0;i<21;i++){
-    float width=serials.nextBoolean()?.62f:1.18f;
-    c.drawRect(25.2f,0,30.6f,width,type);
-    c.rotate(3.25f);
-   }
-  }
-
-  final RectF spindleBox=new RectF(-46,-46,46,46);
-  Bitmap makeSpindle(){
-   Bitmap spindle=Bitmap.createBitmap(736,736,Bitmap.Config.ARGB_8888);
-   Canvas c=new Canvas(spindle);c.translate(368,368);c.scale(8,8);
-   // Let the rotating print supply the ring color, including album art.
-   // A stationary, feathered shadow gives depth without a solid band.
-   p.setShader(new RadialGradient(0,0,46,
-     new int[]{0x42000000,0x42000000,0x29000000,0x20000000,0x16000000,0x00000000},
-     new float[]{0f,35f/46,37f/46,40f/46,43f/46,1f},Shader.TileMode.CLAMP));
-   circle(c,0,0,46,white);finishPaint();
-   circle(c,0,0,35.5f,0x44888888);
-   shade(-35,35,0xffcececf,0xfffafaf9,0xffd3d3d4);
-   circle(c,0,0,34.8f,white);finishPaint();
-   circle(c,0,0,21,0x55000000);circle(c,0,0,20.5f,0xffe2e1dc);
-   rim(c,17.6f,0xff7d7c78,0xffc3c4c3,0xff686967,0xffbebeb9,0xff7d7c78);
-   circle(c,0,0,16.4f,0xff555557);circle(c,0,0,15.4f,0xff17171a);
-   circle(c,0,0,14.2f,Color.BLACK);
-   return spindle;
-  }
-  Labels labels;
   protected void onDraw(Canvas c){
     swiss.draw(c,theme,songs.isEmpty()?null:songs.get(index),status);
   }

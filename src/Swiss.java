@@ -7,7 +7,6 @@ import android.media.MediaMetadataRetriever;
 import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
-import android.util.Size;
 import android.view.MotionEvent;
 import java.util.Locale;
 import java.util.concurrent.*;
@@ -18,7 +17,6 @@ final class Swiss {
  private final Main host;
  private final Main.Panel view;
  private final TextPaint pen=new TextPaint(7);
- private final Paint face=new Paint(7);
  private final Path path=new Path();
  private final Typeface bold=Typeface.create("sans-serif",Typeface.BOLD);
  private final Typeface mono=Typeface.MONOSPACE;
@@ -35,11 +33,10 @@ final class Swiss {
  static {reader.allowCoreThreadTimeOut(true);}
  boolean lettering,badges;
  private final Vinyl vinyl;
- Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;mode=host.prefs.getInt("swissDiscMode",0);}
+ Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;}
 
  static final class Info {
   String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
-  Bitmap artwork;
   int duration;
  }
  private static String clean(String text){
@@ -56,19 +53,8 @@ final class Swiss {
    data.album=clean(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM));
    String year=clean(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_YEAR));
    if(!year.isEmpty())data.album+=(data.album.isEmpty()?"":"  ·  ")+year;
-   byte[] bytes=r.getEmbeddedPicture();
-   if(bytes!=null){
-    BitmapFactory.Options o=new BitmapFactory.Options();o.inJustDecodeBounds=true;
-    BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);
-    o.inJustDecodeBounds=false;o.inSampleSize=1;
-    while(Math.max(o.outWidth,o.outHeight)/o.inSampleSize>1200)o.inSampleSize*=2;
-    data.artwork=BitmapFactory.decodeByteArray(bytes,0,bytes.length,o);
-   }
    data.duration=Integer.parseInt(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION));
   }catch(Exception ignored){}finally{try{r.release();}catch(Exception ignored){}}
-  if(data.artwork==null)try{
-   data.artwork=host.getContentResolver().loadThumbnail(song.uri,new Size(800,800),null);
-  }catch(Exception ignored){}
   MediaExtractor ex=new MediaExtractor();
   try{
    ex.setDataSource(host,song.uri,null);
@@ -125,7 +111,7 @@ final class Swiss {
   }
  }
  private void load(Song song){
-  current=song;selectDesign(); info=new Info();view.angle=0;seek=-1;
+  current=song; info=new Info();view.angle=0;seek=-1;
   if(song==null)return;
   reader.execute(()->{
    Info result=read(song);
@@ -158,54 +144,6 @@ final class Swiss {
   float y=107+size;
   text(s.substring(0,cut),18,y,size,bold,324);
   if(cut<s.length())text(s.substring(cut).trim(),18,y+size,size,bold,324);
- }
- private final Shader silver=new SweepGradient(0,0,new int[]{0xff9ba0a8,0xfffaf9f4,0xffa0a3aa,0xffd4d7da,0xff93979e,0xfffffef7,0xffc6c8cd,0xff9499a0,0xff9ba0a8},null);
- int mode;
- boolean dirty=true;
- private final java.util.ArrayList<Integer> bag=new java.util.ArrayList<>();
- private int style=-1;
- private Bitmap label;
- private Labels designs;
- private Song labelSong;
- private final RectF bounds=new RectF(-128,-128,128,128);
-
- void choose(int selection){
-  if(mode==selection)return;
-  mode=selection;bag.clear();selectDesign();
- }
- private void selectDesign(){
-  dirty=true;
-  if(current==null||mode==1||mode==view.modes.length)return;
-  style=mode==0?view.nextStyle(bag,style):mode-2;
- }
- private void renderLabel(){
-  if(designs==null)designs=new Labels(host.getAssets());
-  if(labelSong!=current){designs.next();labelSong=current;}
-  if(label==null){
-   label=Bitmap.createBitmap(1024,1024,Bitmap.Config.ARGB_8888);
-   label.setHasMipMap(true);
-  }
-  label.eraseColor(Color.TRANSPARENT);
-  Canvas target=new Canvas(label);
-  target.translate(512,512);target.scale(4,4);
-  Path edge=new Path();edge.addCircle(0,0,128,Path.Direction.CW);target.clipPath(edge);
-  designs.lettering(lettering);
-  designs.draw(target,style,current.artist,
-    host.prefs.getBoolean("swiss.discTitle",false)?current.title:null,
-    host.prefs.getBoolean("swiss.marker",true),host.prefs.getBoolean("swiss.number",true));
-  view.finishDisc(target);
-  dirty=false;
- }
- private void drawDesign(){
-  if(dirty)renderLabel();
-  if(view.spindle==null)view.spindle=view.makeSpindle();
-  if(lettering&&view.markedSong!=current)view.engrave(current);
-  c.save();c.scale(84f/128,84f/128);
-  c.save();c.rotate(view.angle);c.drawBitmap(label,null,bounds,face);c.restore();
-  c.drawCircle(0,0,128,view.sheen);
-  c.drawBitmap(view.spindle,null,view.spindleBox,face);
-  if(lettering){c.rotate(view.angle);c.drawBitmap(view.matrixMark,null,view.markBox,face);}
-  c.restore();
  }
  private void monoDisc(){
   c.save();
@@ -240,28 +178,8 @@ final class Swiss {
  }
  private void disc(float x,float y){
   c.save();c.translate(x,y);
-  if(mode==view.modes.length){monoDisc();c.restore();return;}
-  dot(0,0,85,0xffa6a6a6);
-  if(current!=null&&mode!=1){drawDesign();dot(0,0,12,bg);c.restore();return;}
-  c.rotate(view.angle);
-  face.setShader(silver);c.drawCircle(0,0,84,face);face.setShader(null);
-  Bitmap b=info.artwork;
-  if(b!=null){
-   if(b!=lastArt){
-    lastArt=b;
-    BitmapShader shader=new BitmapShader(b,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
-    Matrix m=new Matrix();float k=162f/Math.min(b.getWidth(),b.getHeight());
-    m.setScale(k,k);m.postTranslate(-b.getWidth()*k/2,-b.getHeight()*k/2);
-    shader.setLocalMatrix(m);art.setShader(shader);
-   }
-   c.drawCircle(0,0,81,art);
-  }
-  dot(0,0,24,0x88686868);face.setShader(silver);c.drawCircle(0,0,22,face);face.setShader(null);
-  dot(0,0,18,0xffe2e1de);dot(0,0,11,0xffb6b6b6);dot(0,0,10,bg);
-  c.restore();
+  monoDisc();c.restore();
  }
- private Bitmap lastArt;
- private final Paint art=new Paint(7);
  private void triangle(float x,float y,float sign,int color){
   path.reset();path.moveTo(x+sign*8,y);path.lineTo(x-sign*6,y-9);path.lineTo(x-sign*6,y+9);
   path.close();pen.setColor(color);c.drawPath(path,pen);

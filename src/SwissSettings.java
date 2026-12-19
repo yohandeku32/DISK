@@ -14,16 +14,13 @@ final class SwissSettings extends LinearLayout {
  final ScrollView scroll;
  final LinearLayout body;
  final TextView back;
- final String[] designs;
  int ink,paper,accent,number,rootScroll;
  String page="";
- final static String ROOT="SETTINGS",THEME="TEMA",COLOR="WARNA AKSEN",DISC="PIRINGAN CD",
-  STYLE="GAYA CD",SPECTRUM="SPEKTRUM",SCAN="PINDAI ULANG",INFO="INFO DISK",MIC="IZIN AUDIO";
+ final static String ROOT="SETTINGS",THEME="TEMA",COLOR="WARNA AKSEN",DISC="PIRINGAN",
+  SPECTRUM="SPEKTRUM",SCAN="PINDAI ULANG",INFO="INFO DISK",MIC="IZIN AUDIO";
 
  SwissSettings(Main h){
   super(h);host=h;panel=h.panel;swiss=panel.swiss;prefs=h.prefs;
-  designs=java.util.Arrays.copyOf(panel.modes,panel.modes.length+1);
-  designs[panel.modes.length]="S • Mono A (adaptif)";
   setOrientation(VERTICAL);
   back=label("←  KEMBALI",14,false);
   back.setOnClickListener(v->back());
@@ -67,7 +64,6 @@ final class SwissSettings extends LinearLayout {
   rule(body);
  }
  void back(){
-  if(page.equals(STYLE)){show(DISC);return;}
   if(page.equals(MIC)){show(SPECTRUM);return;}
   if(!page.equals(ROOT)){show(ROOT);return;}
   host.settingsPage=null;
@@ -119,7 +115,7 @@ final class SwissSettings extends LinearLayout {
     section("TAMPILAN");
     row("Tema",panel.themes[panel.theme-1]+"  ›",()->show(THEME));
     row("Warna aksen",panel.accentNames[panel.accentIndex]+"  ›",accent,()->show(COLOR));
-    row("Piringan CD",speed()+"  ›",()->show(DISC));
+    row("Piringan",speed()+"  ›",()->show(DISC));
     section("AUDIO");
     row("Spektrum",panel.styles[swiss.spectrum.mode]+"  ›",()->show(SPECTRUM));
     toggle("Hi-Res / Lossless","swissBadges",swiss.badges,()->swiss.badges=!swiss.badges);
@@ -129,7 +125,7 @@ final class SwissSettings extends LinearLayout {
     for(int i=0;i<3;i++){
      int n=i+1;
      row(panel.themes[i],panel.theme==n?"✓":"",n==1?0xfffaf7f0:n==2?0xff101010:Color.BLACK,()->{
-      panel.theme=n;save("playerTheme",n);swiss.dirty=true;show(THEME);
+      panel.theme=n;save("playerTheme",n);show(THEME);
      });
     }break;
    case COLOR:
@@ -140,10 +136,6 @@ final class SwissSettings extends LinearLayout {
      });
     }break;
    case DISC:disc();break;
-   case STYLE:
-    for(int i=0;i<designs.length;i++){
-     int n=i;row(designs[i],swiss.mode==i?"✓":"",()->{swiss.choose(n);save("swissDiscMode",n);show(DISC);});
-    }break;
    case SPECTRUM:
     for(int i=0;i<panel.styles.length;i++){
      int n=i;
@@ -174,15 +166,15 @@ final class SwissSettings extends LinearLayout {
  void save(String key,int n){prefs.edit().putInt(key,n).apply();}
  void toggle(String title,String key,boolean on,Runnable change){
   row(title,on?"ON":"OFF",()->{
-   change.run();prefs.edit().putBoolean(key,!on).apply();swiss.dirty=true;show(page);
+   change.run();prefs.edit().putBoolean(key,!on).apply();show(page);
   });
  }
  String speed(){return String.format(Locale.US,"%.1f×",panel.speed);}
  void disc(){
-  row("Gaya CD",designs[swiss.mode]+"  ›",()->show(STYLE));
+  section("MONO ADAPTIF");
   TextView rate=label("ROTASI   "+speed(),15,false);line(body,42).addView(rate);
   SeekBar slider=new SeekBar(host);slider.setMin(5);slider.setMax(50);slider.setProgress(Math.round(panel.speed*10));
-  slider.setContentDescription("Kecepatan rotasi CD");
+  slider.setContentDescription("Kecepatan rotasi");
   slider.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
   slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ink));
   slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf((ink&0xffffff)|0x40000000));
@@ -194,12 +186,7 @@ final class SwissSettings extends LinearLayout {
    public void onStopTrackingTouch(SeekBar b){}
   });
   body.addView(slider,-1,dp(48));rule(body);
-  toggle("Tulisan dan ukiran CD","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
-  if(swiss.lettering){
-   toggle("Tulisan spidol","swiss.marker",prefs.getBoolean("swiss.marker",true),()->{});
-   toggle("Judul menggantikan artis","swiss.discTitle",prefs.getBoolean("swiss.discTitle",false),()->{});
-   toggle("Nomor acak B dan D","swiss.number",prefs.getBoolean("swiss.number",true),()->{});
-  }
+  toggle("Ukiran Mono","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
  }
  void preview(){
   LinearLayout l=line(body,162);
