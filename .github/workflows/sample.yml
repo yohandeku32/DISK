@@ -1,0 +1,25 @@
+name: Check Casio recording
+on:
+  push:
+    branches: [audio-casio]
+permissions: {}
+jobs:
+  sample:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set -eu
+          for host in cdn.freesound.org/previews freesound.org/data/previews; do
+            curl -fsSL --max-time 15 https://$host/624/624637_8687888-hq.mp3 -o source.mp3 && break
+          done
+          pip install -q imageio-ffmpeg
+          python - <<'PY'
+          import imageio_ffmpeg, subprocess, array, base64
+          b=subprocess.check_output([imageio_ffmpeg.get_ffmpeg_exe(),'-v','error','-i','source.mp3','-ac','1','-ar','24000','-f','s16le','-'])
+          assert 25<len(b)/48000<27
+          for i in range(0,48000*5,4800):
+              s=array.array('h',b[i:i+4800])
+              print('peak',i/48000,*[max(map(abs,s[k:k+240])) for k in range(0,len(s),240)])
+          for i in range(0,48000*4,3000):
+              print('CASIOPCM='+base64.b64encode(b[i:i+3000]).decode())
+          PY
