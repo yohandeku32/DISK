@@ -1,0 +1,110 @@
+name: Swiss Index APK
+on:
+  push:
+    branches: [feature/swiss-index, main]
+    paths: ['release-0.23.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build and verify
+        run: |
+          set -eu
+          export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+          cat > "$RUNNER_TEMP/Check.java" <<'JAVA'
+          package id.deku.disk;
+          class Check {
+            public static void main(String[] args) {
+              for(String join:new String[]{", ","; "," feat. "," ft. "," x "," & "," / "," (feat. "," dan "})
+                assert DiscText.first("Sheila On 7"+join+"Hindia").equals("Sheila On 7"):join;
+              for(String codec:new String[]{"FLAC","ALAC"}){
+                assert AudioQuality.badge(codec,16).equals("LOSSLESS");
+                assert AudioQuality.badge(codec,24).equals("HI-RES");
+                assert AudioQuality.badge(codec,0).isEmpty();
+              }
+              assert Platter.gain(-.05)>1.5 && Platter.gain(0)==0;
+              short[] stereo={100,-300,300,-500};
+              assert Platter.channel(stereo,0,.5)==200 && Platter.channel(stereo,1,.5)==-400;
+              for(int peak=0;peak<=53000;peak+=10)assert peak*Platter.limit(peak)<32767;
+              double pos=48000,step=0;
+              for(int j=0;j<48000;j++){
+                step=Platter.speed(48000-(j/400)*40-pos,step);
+                pos+=step;
+              }
+              assert Math.abs(pos-43200)<160 && step<0;
+              for(int j=0;j<12000;j++){
+                step=Platter.speed(48000-pos,step);
+                pos+=step;
+              }
+              assert Math.abs(pos-48000)<1;
+              assert Platter.delta(179,-179)==2;
+              assert Platter.delta(-179,179)==-2;
+              assert Platter.move(5000,-360,9000)==3200;
+              assert Platter.move(5000,360,9000)==6800;
+              assert Platter.move(100,-90,9000)==0;
+              assert Platter.move(8900,90,9000)==8999;
+              assert Platter.sample(new short[]{200,100},0,.5)==150;
+              assert AudioQuality.badge("AAC",24).isEmpty();
+              assert DiscText.first("AC/DC").equals("AC/DC");
+            }
+          }
+          JAVA
+          javac -d "$RUNNER_TEMP" src/DiscText.java src/AudioQuality.java src/Platter.java "$RUNNER_TEMP/Check.java"
+          java -ea -cp "$RUNNER_TEMP" id.deku.disk.Check
+          javac -d /tmp/tape src/Tape.java checks/TapeTest.java
+          java -ea -cp /tmp/tape id.deku.disk.TapeTest
+          gradle assembleRelease --no-daemon
+          cp build/outputs/apk/release/*-unsigned.apk aligned.apk
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -t aligned.apk "lib/$abi/libvlc.so"
+          done
+          unzip -p aligned.apk lib/x86_64/libc++_shared.so > runtime.so
+          nm -D runtime.so | grep '_ZTTNSt6__ndk118basic_stringstream'
+          PASS=$(openssl rand -hex 24)
+          export PASS
+          keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.23.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.23.0.apk
+          aapt dump badging DISK-0.23.0.apk | head -8
+          sha256sum DISK-0.23.0.apk > SHA256SUMS
+          unzip -p aligned.apk "classes*.dex" | strings > classes.txt
+          grep -F TrackIndex classes.txt
+          if grep -E 'Lid/deku/disk/(Kasetip|BackgroundPicker|LayoutEditor|Tape|Stereo)' classes.txt; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DISK-Swiss
+          path: |
+            DISK-0.23.0.apk
+            SHA256SUMS
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DISK-Swiss
+      - name: Publish and verify Swiss Index
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS
+          gh release create v0.23.0 DISK-0.23.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.23.0 · Swiss Index' --notes 'Daftar lagu dan favorit, mini player, pengaturan layar penuh dengan pratinjau tema. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.23.0 -p DISK-0.23.0.apk -D verify
+          cp SHA256SUMS verify/
+          cd verify
+          sha256sum -c SHA256SUMS
