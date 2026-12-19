@@ -86,7 +86,8 @@ public class Main extends Activity{
   final int[] paperAccents={0xffef4728,0xffcf5900,0xffa57500,0xff168044,0xff007e82,0xff1565d8,0xff773dd1,0xffcd226c};
   final int[] nightAccents={0xffef4728,0xffff882d,0xffffcf38,0xff48db84,0xff28ddd0,0xff509aff,0xffb088ff,0xffff669e};
   int accentIndex=prefs.getInt("swissAccent",0);
-  int accent(int index){return (theme==1?paperAccents:nightAccents)[index];}
+  int customAccent=prefs.getInt("customAccent",0xffef4728);
+  int accent(int index){return index==-1?customAccent:(theme==1?paperAccents:nightAccents)[index];}
   void settings(){
    swiss.spectrum.stop();
    settingsPage=new SwissSettings(Main.this);

@@ -64,6 +64,7 @@ final class SwissSettings extends LinearLayout {
   rule(body);
  }
  void back(){
+  if(page.equals("WARNA BEBAS")){show(COLOR);return;}
   if(page.equals(MIC)){show(SPECTRUM);return;}
   if(!page.equals(ROOT)){show(ROOT);return;}
   host.settingsPage=null;
@@ -95,7 +96,7 @@ final class SwissSettings extends LinearLayout {
   addView(scroll,new LayoutParams(-1,0,1));
   LinearLayout meta=line(body,44);
   TextView mark=label("■ ",18,false);mark.setTextColor(accent);meta.addView(mark);
-  meta.addView(label("SYSTEM / 0.24.0",13,false),new LayoutParams(0,-2,1));
+  meta.addView(label("SYSTEM / 0.25.0",13,false),new LayoutParams(0,-2,1));
   meta.addView(new View(host){
    final Paint paint=new Paint();
    protected void onDraw(Canvas c){
@@ -114,12 +115,12 @@ final class SwissSettings extends LinearLayout {
     row("Pindai ulang","›",()->show(SCAN));
     section("TAMPILAN");
     row("Tema",panel.themes[panel.theme-1]+"  ›",()->show(THEME));
-    row("Warna aksen",panel.accentNames[panel.accentIndex]+"  ›",accent,()->show(COLOR));
+    row("Warna aksen",(panel.accentIndex==-1?AccentPicker.hex(accent):panel.accentNames[panel.accentIndex])+"  ›",accent,()->show(COLOR));
     row("Piringan",Reel.names[swiss.reel.style]+"  ›",()->show(DISC));
     section("AUDIO");
     row("Spektrum",panel.styles[swiss.spectrum.mode]+"  ›",()->show(SPECTRUM));
     toggle("Hi-Res / Lossless","swissBadges",swiss.badges,()->swiss.badges=!swiss.badges);
-    section("SISTEM");row("Info DISK","0.24.0  ›",()->show(INFO));break;
+    section("SISTEM");row("Info DISK","0.25.0  ›",()->show(INFO));break;
    case THEME:
     preview();
     for(int i=0;i<3;i++){
@@ -129,12 +130,23 @@ final class SwissSettings extends LinearLayout {
      });
     }break;
    case COLOR:
+    int initial=prefs.getInt("customAccent",accent);
+    row("Pilih warna bebas",AccentPicker.hex(initial)+"  ›",initial,()->show("WARNA BEBAS"));
+    if(panel.accentIndex==-1)section("AKTIF  "+AccentPicker.hex(accent));
+    section("WARNA BAWAAN");
     for(int i=0;i<panel.accentNames.length;i++){
      int n=i;
      row(panel.accentNames[i],n==panel.accentIndex?"✓":"",panel.accent(n),()->{
       panel.accentIndex=n;save("swissAccent",n);show(COLOR);
      });
     }break;
+   case "WARNA BEBAS":
+    body.addView(new AccentPicker(host,ink,paper,prefs.getInt("customAccent",accent),color->{
+     panel.customAccent=color;panel.accentIndex=-1;
+     prefs.edit().putInt("customAccent",color).putInt("swissAccent",-1).apply();
+     show(COLOR);
+    }),-1,-2);
+    break;
    case DISC:disc();break;
    case SPECTRUM:
     for(int i=0;i<panel.styles.length;i++){
@@ -157,7 +169,7 @@ final class SwissSettings extends LinearLayout {
     });
     row("Batal","←",()->show(ROOT));break;
    case INFO:
-    note("DISK 0.24.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
+    note("DISK 0.25.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
   }
   scroll.post(()->scroll.scrollTo(0,offset));
  }

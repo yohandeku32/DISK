@@ -19,7 +19,6 @@ final class TrackIndex extends LinearLayout {
  final SeekBar progress;
  final View disc;
  final android.animation.ValueAnimator spin=android.animation.ValueAnimator.ofFloat(0f,360f);
- final String[] levels={"▂▆▄","▄▃▆","▆▄▂","▃▆▃"};
  int selected=-1;
  boolean running,reverse,seeking;
  final BaseAdapter adapter=new BaseAdapter(){
@@ -181,14 +180,14 @@ final class TrackIndex extends LinearLayout {
   selected=-1;adapter.notifyDataSetChanged();
  }
  final class Row extends LinearLayout{
-  final TextView number,name,by,bars,length;
+  final TextView number,name,by,length;
   Row(){
    super(TrackIndex.this.getContext());setGravity(Gravity.CENTER_VERTICAL);
    setPadding(dp(16),dp(7),dp(16),dp(7));setMinimumHeight(dp(54));
    number=text(this,"",14,false,-2);number.setMinWidth(dp(43));number.setPadding(0,0,dp(6),0);
    LinearLayout col=stack(this);
    name=text(col,"",16,true,-1);by=text(col,"",13,false,-1);
-   bars=text(this,"",13,false,26);length=text(this,"",14,false,-2);
+   col.setPadding(0,0,dp(8),0);length=text(this,"",14,false,-2);
   }
   void bind(int id,Song song){
    boolean current=id==index;
@@ -196,9 +195,8 @@ final class TrackIndex extends LinearLayout {
    number.setText(String.format(Locale.US,"%03d",id+1));
    name.setText(song.title.toUpperCase(Locale.ROOT));by.setText(song.artist);
    length.setText(song.length>0?host.panel.time(song.length):"–:–");
-   bars.setText(current?(running?"▂▆▄":"Ⅱ"):"");
    number.setTextColor(color);name.setTextColor(color);by.setTextColor(color);
-   bars.setTextColor(color);length.setTextColor(color);
+   length.setTextColor(color);
   }
  }
  final Runnable tick=new Runnable(){
@@ -213,11 +211,6 @@ final class TrackIndex extends LinearLayout {
    }
    if(on&&host.visible){
     if(!spin.isStarted())spin.start();
-    int pos=list.getFirstVisiblePosition();
-    for(int k=0;k<list.getChildCount();k++){
-     if(pos+k<ids.size()&&ids.get(pos+k)==index&&list.getChildAt(k) instanceof Row)
-      ((Row)list.getChildAt(k)).bars.setText(levels[(int)(android.os.SystemClock.uptimeMillis()/250%4)]);
-    }
    }else stopSpin();
    int d=live==null?0:live.duration(),t=live==null?0:live.position();
    progress.setEnabled(d>0);
