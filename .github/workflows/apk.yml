@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main, feature/kasetip-collection]
-    paths: ['release-0.22.0.txt', 'src/Kasetip.java', '.github/workflows/apk.yml']
+    paths: ['release-0.22.0.txt', 'src/Kasetip.java']
 permissions:
   contents: read
 jobs:
@@ -676,4 +676,4 @@ jobs:
           gh release view v0.22.0 || gh release create v0.22.0 DISK-0.22.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.22.0 · Kasetip AMOLED' --notes 'Pita mengikuti seluruh koleksi lagu. Penghitung lagu dan pilihan Light, Dark, AMOLED di Tampilan Kasetip. Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk Mono, Blueprint, Signal, Sunset, Mint, dan Racing. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
 
 
-          gh release view v0.22.0 --json assets --jq '.assets[].browserDownloadUrl' | grep '/DISK-0.22.0.apk$'
+          gh release view v0.22.0 --json assets --jq '.assets[].name' | grep -Fx 'DISK-0.22.0.apk'
