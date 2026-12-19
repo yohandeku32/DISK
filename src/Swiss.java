@@ -4,7 +4,6 @@ import android.graphics.*;
 import android.media.MediaExtractor;
 import android.media.MediaFormat;
 import android.media.MediaMetadataRetriever;
-import android.os.SystemClock;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.MotionEvent;
@@ -112,7 +111,7 @@ final class Swiss {
   }
  }
  private void load(Song song){
-  current=song; info=new Info();view.angle=0;seek=-1;
+  current=song; info=new Info();seek=-1;
   if(song==null)return;
   reader.execute(()->{
    Info result=read(song);
@@ -148,7 +147,7 @@ final class Swiss {
  }
  private void monoDisc(){
   c.save();
-  c.rotate(view.angle);
+  c.rotate(view.motor.angle);
   dot(0,0,84.5f,fg);
   pen.setStyle(Paint.Style.STROKE);
   pen.setStrokeWidth(.45f);
@@ -180,7 +179,7 @@ final class Swiss {
  private void disc(float x,float y){
   c.save();c.translate(x,y);
   if(reel.style==Reel.MONO)monoDisc();
-  else reel.draw(c,0,0,85,view.angle,view.theme,accent);
+  else reel.draw(c,0,0,85,view.motor.angle,view.theme,accent);
   c.restore();
  }
  private void triangle(float x,float y,float sign,int color){
@@ -216,10 +215,10 @@ final class Swiss {
   if(current!=song)load(song);
   refreshLabels();
   boolean on=live!=null&&live.playing();
-  long now=SystemClock.uptimeMillis();
+  long now=android.view.animation.AnimationUtils.currentAnimationTimeMillis();
   if(spinning&&(live==null||live.scratching!=vinyl||current!=song))endSpin(false);
-  if(on&&!spinning)view.angle=(view.angle+Math.min(50,now-view.last)*.028f*view.speed)%360;
-  view.last=now;
+  if(spinning)view.motor.hold(now);
+  boolean moving=!spinning&&view.motor.frame(now,on,view.speed);
   int w=view.getWidth(),h=view.getHeight();
   landscape=w>h;
   unit=landscape?Math.min(w/720f,h/380f):Math.min(w/360f,h/640f);
@@ -282,7 +281,7 @@ final class Swiss {
   text("UP NEXT",47,170,13,mono,75);
   text(next,132,170,13,mono,210);
   c.restore();c=null;
-  if(on||fading||spinning)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
+  if(moving||fading||spinning)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(200);
  }
  private String track="",next="",elapsed="",remaining="";
  private int second=-1,length=-1,number=-1,total=-1;
@@ -330,7 +329,7 @@ final class Swiss {
    if(wasPlaying)live.play();
    else live.releaseFocus();
   }
-  if(!commit)view.angle=anchorAngle;
+  if(!commit)view.motor.angle=anchorAngle;
   view.invalidate();
  }
  private boolean spin(MotionEvent e,float x,float y,int action){
@@ -353,12 +352,12 @@ final class Swiss {
     if(live==null||!live.ready||current==null||current!=songs.get(index)||(limit=live.duration())<=0){down=-1;return true;}
     wasPlaying=live.wanted;
     if(!wasPlaying&&!live.acquireFocus()){down=-1;return true;}
-    startMs=live.position();positionMs=startMs;anchorAngle=view.angle;
+    startMs=live.position();positionMs=startMs;anchorAngle=view.motor.angle;
     live.scratching=vinyl;spinning=true;
     if(wasPlaying)live.mp.pause();
     vinyl.start(current.uri,startMs);turn=travel;
    }
-   view.angle=(float)((view.angle+turn+360)%360);
+   view.motor.angle=(float)((view.motor.angle+turn+360)%360);
    positionMs=Platter.move(positionMs,turn,limit);
    vinyl.move(positionMs);view.postInvalidateOnAnimation();return true;
   }
@@ -371,6 +370,11 @@ final class Swiss {
  private void cancelTap(MotionEvent e){
   MotionEvent cancel=MotionEvent.obtain(e);cancel.setAction(MotionEvent.ACTION_CANCEL);
   view.discTaps.onTouchEvent(cancel);cancel.recycle();
+ }
+ boolean canMinimize(float x,float y){
+  if(unit<=0)return false;
+  int target=hit((x-left)/unit,(y-top)/unit);
+  return target!=3&&target!=4;
  }
  private int down=-1;
  boolean touch(MotionEvent e){
