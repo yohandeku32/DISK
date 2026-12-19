@@ -1,8 +1,8 @@
-name: Fluid Player APK
+name: Durasi Minimum APK
 on:
   push:
-    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/fluid-player, main]
-    paths: ['release-0.26.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
+    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/duration-filter, main]
+    paths: ['release-0.27.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
 jobs:
@@ -65,6 +65,8 @@ jobs:
           java -ea -cp /tmp/tape id.deku.disk.TapeTest
           javac -d /tmp/motion src/ReelMotion.java checks/ReelMotionTest.java
           java -ea -cp /tmp/motion id.deku.disk.ReelMotionTest
+          javac -d /tmp/filter src/DurationFilter.java checks/DurationFilterTest.java
+          java -ea -cp /tmp/filter id.deku.disk.DurationFilterTest
           gradle assembleRelease --no-daemon
           cp build/outputs/apk/release/*-unsigned.apk aligned.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -75,10 +77,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.26.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.26.0.apk
-          aapt dump badging DISK-0.26.0.apk | head -8
-          sha256sum DISK-0.26.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.27.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.27.0.apk
+          aapt dump badging DISK-0.27.0.apk | head -8
+          sha256sum DISK-0.27.0.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
           grep -F "Lid/deku/disk/AccentPicker;" classes.txt
@@ -89,7 +91,7 @@ jobs:
         with:
           name: DISK-Swiss
           path: |
-            DISK-0.26.0.apk
+            DISK-0.27.0.apk
             SHA256SUMS
   publish:
     if: github.ref == 'refs/heads/main'
@@ -101,20 +103,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Swiss
-      - name: Publish and verify Fluid Player
+      - name: Publish and verify Durasi Minimum
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.26.0 DISK-0.26.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.26.0 · Fluid Player' --notes 'Putaran piringan bertahap saat play dan pause. Geser turun dari judul untuk membuka mini player. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
-          gh release download v0.26.0 -p DISK-0.26.0.apk -D verify
+          gh release create v0.27.0 DISK-0.27.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.27.0 · Durasi Minimum' --notes 'Pengaturan → Durasi minimum. Pilih 20 atau 30 detik, lalu pindai ulang. File asli tetap tersimpan. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.27.0 -p DISK-0.27.0.apk -D verify
           cp SHA256SUMS verify/
           cd verify
           sha256sum -c SHA256SUMS
   resume-test:
-    if: github.ref == 'refs/heads/feature/fluid-player'
+    if: github.ref == 'refs/heads/feature/duration-filter'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 14
@@ -131,18 +133,20 @@ jobs:
           "$ff" -f lavfi -i color=c=blue:s=480x480 -frames:v 1 blue.jpg
           "$ff" -f lavfi -i sine=frequency=400:duration=90 -i red.jpg -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -ac 2 -ar 48000 -metadata title=AlphaALAC -c:a alac AlphaALAC.m4a
           "$ff" -f lavfi -i sine=frequency=500:duration=90 -i blue.jpg -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -ac 2 -ar 96000 -sample_fmt s32 -metadata title=BetaFLAC -c:a flac BetaFLAC.flac
+          "$ff" -f lavfi -i sine=frequency=300:duration=25 -metadata title=AAshort -c:a flac AAshort.flac
           cat > check.sh <<'SCRIPT'
           set -eu
           trap 'adb logcat -d -s DISK:I AndroidRuntime:E; adb shell dumpsys media_session | grep -E "state=|description=" || true' EXIT
-          adb install -g DISK-0.26.0.apk
+          adb install -g DISK-0.27.0.apk
           adb shell wm size 720x1560
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm dismiss-keyguard
-          for f in AlphaALAC.m4a BetaFLAC.flac; do
+          for f in AAshort.flac AlphaALAC.m4a BetaFLAC.flac; do
             adb push "$f" /sdcard/Music/
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$f
           done
           sleep 5
+          adb shell content query --uri content://media/external/audio/media --projection title:duration | grep AAshort
           adb shell am start -W -n id.deku.disk/.Main
           sleep 5
           adb shell input tap 360 1360
@@ -181,6 +185,9 @@ jobs:
           python3 - <<'PY'
           import re, subprocess, xml.etree.ElementTree as ET
           nodes=list(ET.parse('list.xml').iter('node'))
+          assert any(n.get('text')=='2 TRACKS' for n in nodes)
+          assert not any(n.get('text')=='AASHORT' for n in nodes)
+          print('25s track excluded; both 90s tracks retained')
           for n in nodes:
               print(n.get('text'), n.get('content-desc'), n.get('bounds'))
           d=next(n for n in nodes if n.get('content-desc')=='Buka pemutar utama')

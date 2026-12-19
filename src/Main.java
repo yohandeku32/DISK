@@ -36,18 +36,33 @@ public class Main extends Activity{
   getWindow().getDecorView().setSystemUiVisibility(4102);
   if(songs.isEmpty())scan();
  }
+ int minimumSeconds(){return prefs.getInt(DurationFilter.KEY,DurationFilter.DEFAULT);}
+ long readDuration(Uri uri){
+  try(android.media.MediaMetadataRetriever metadata=new android.media.MediaMetadataRetriever()){
+   metadata.setDataSource(this,uri);
+   return Long.parseLong(metadata.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION));
+  }catch(Exception unavailable){return 0;}
+ }
+ int scanGeneration;
  void scan(){
   if(checkSelfPermission(permission)!=0){requestPermissions(new String[]{permission},1);return;}
+  final int minimum=minimumSeconds(),generation=++scanGeneration;
   status="Membaca koleksi…";panel.invalidate();
   new Thread(()->{
    ArrayList<Song> list=new ArrayList<>();
    Uri base=MediaStore.Audio.Media.EXTERNAL_CONTENT_URI;
    try(Cursor c=getContentResolver().query(base,new String[]{"_id","title","artist","duration"},"is_music!=0 OR lower(_display_name) LIKE '%.flac' OR lower(_display_name) LIKE '%.alac' OR lower(_display_name) LIKE '%.m4a' OR lower(_display_name) LIKE '%.ape' OR lower(_display_name) LIKE '%.wv'",null,"title COLLATE NOCASE")){
-    while(c!=null&&c.moveToNext())list.add(new Song(ContentUris.withAppendedId(base,c.getLong(0)),c.getString(1),c.getString(2),c.getInt(3)));
+    while(c!=null&&c.moveToNext()){
+     Uri uri=ContentUris.withAppendedId(base,c.getLong(0));
+     long length=c.getLong(3);
+     if(length<=0)length=readDuration(uri);
+     if(!DurationFilter.accepts(length,minimum))continue;
+     list.add(new Song(uri,c.getString(1),c.getString(2),(int)Math.min(Integer.MAX_VALUE,length)));
+    }
    }catch(Exception ignored){}
-   runOnUiThread(()->{if(isDestroyed())return;
+   runOnUiThread(()->{if(isDestroyed()||generation!=scanGeneration)return;
     if(live==null){songs=list;index=0;resetOrder();if(stage.library!=null)stage.library.reload();}
-    status="Belum ada musik · Ketuk untuk pindai";panel.invalidate();
+    status="Tidak ada lagu ≥ "+minimum+" detik · Ketuk untuk pindai";panel.invalidate();
    });
   }).start();
  }
