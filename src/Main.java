@@ -53,7 +53,9 @@ public class Main extends Activity{
   if(n==42){allowed=checkSelfPermission(record)==0;panel.invalidate();return;}
   if(checkSelfPermission(permission)==0)scan();else{status="Ketuk untuk izinkan akses musik";panel.invalidate();}
  }
- void command(int n){startForegroundService(new Intent(this,Player.class).putExtra("song",n));}
+ void command(int n){
+  if(n==-1&&live!=null&&live.mp!=null){live.toggle();return;}
+  startForegroundService(new Intent(this,Player.class).putExtra("song",n));}
 
  SwissSettings settingsPage;
  TrackIndex tracks;

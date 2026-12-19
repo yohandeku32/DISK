@@ -328,7 +328,7 @@ final class Swiss {
    live.scratching=null;
    live.seek(commit?(int)positionMs:startMs);
    if(wasPlaying)live.play();
-   else live.audio.abandonAudioFocusRequest(live.focus);
+   else live.releaseFocus();
   }
   if(!commit)view.angle=anchorAngle;
   view.invalidate();
@@ -352,7 +352,7 @@ final class Swiss {
     cancelTap(e);
     if(live==null||!live.ready||current==null||current!=songs.get(index)||(limit=live.duration())<=0){down=-1;return true;}
     wasPlaying=live.wanted;
-    if(!wasPlaying&&live.audio.requestAudioFocus(live.focus)!=android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED){down=-1;return true;}
+    if(!wasPlaying&&!live.acquireFocus()){down=-1;return true;}
     startMs=live.position();positionMs=startMs;anchorAngle=view.angle;
     live.scratching=vinyl;spinning=true;
     if(wasPlaying)live.mp.pause();
