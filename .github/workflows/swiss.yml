@@ -177,11 +177,20 @@ jobs:
           adb shell uiautomator dump /sdcard/list.xml
           adb shell test -s /sdcard/list.xml
           adb shell cat /sdcard/list.xml | grep -q 'text="TRACKS"'
-          adb shell input tap 170 1460
+          adb pull /sdcard/list.xml list.xml
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          nodes=list(ET.parse('list.xml').iter('node'))
+          for n in nodes:
+              print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+          d=next(n for n in nodes if n.get('content-desc')=='Buka pemutar utama')
+          x,y,r,b=map(int,re.findall('[0-9]+',d.get('bounds')))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
           sleep 1
           adb shell uiautomator dump /sdcard/player.xml
           adb shell test -s /sdcard/player.xml
-          if adb shell cat /sdcard/player.xml | grep -q 'text="TRACKS"'; then exit 1; fi
+          if adb shell cat /sdcard/player.xml | grep -q 'text="TRACKS"'; then adb shell cat /sdcard/player.xml; exit 1; fi
           echo "Short drag, collapse and mini player expansion passed"
           SCRIPT
       - uses: reactivecircus/android-emulator-runner@v2

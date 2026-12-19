@@ -153,6 +153,8 @@ final class TrackIndex extends LinearLayout {
     if(moving&&host.visible)postInvalidateOnAnimation();
    }
   };
+  disc.setContentDescription("Buka pemutar utama");
+  disc.setOnClickListener(v->main.closeLibrary());
   mini.addView(disc,dp(44),dp(44));
   LinearLayout info=stack(mini);info.setPadding(dp(10),0,dp(4),0);
   title=text(info,"",14,true,-1);artist=text(info,"",12,false,-1);
