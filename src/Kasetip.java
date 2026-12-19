@@ -19,6 +19,8 @@ final class Kasetip {
  final String[] keys={"|◀","◀◀","▶","Ⅱ","■","▶▶","▶|"};
  final String[] labels={"PREV","REW","PLAY","PAUSE","STOP","FF","NEXT"};
  static final int paper=0xfff8f3e6,black=0xff111110,red=0xffdf2115;
+ final String[] modes={"Light","Dark","AMOLED"};
+ int mode,fg;
  int skin,down=-1,anchorMs;
  long anchorTime;
  float scale,left,top,preview=-1,startY,initial,shown;
@@ -27,6 +29,7 @@ final class Kasetip {
  Object track;
  Kasetip(Main h,Main.Panel v){
   host=h;view=v;audio=h.getSystemService(AudioManager.class);
+  mode=h.prefs.getInt("tape.appearance",0);
   skin=h.prefs.getInt("tape.skin",0);
   pen.setTextAlign(Paint.Align.CENTER);
  }
@@ -37,8 +40,13 @@ final class Kasetip {
  }
  void settings(){
   new AlertDialog.Builder(host).setTitle("Kasetip").setItems(new String[]{
-   "Tema pemutar","Desain kaset • "+names[skin],"Spektrum audio","Koleksi musik","Favorit","Pindai ulang dan hentikan musik"},
+   "Tema pemutar","Desain kaset • "+names[skin],"Spektrum audio","Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Tampilan Kasetip • "+modes[mode]},
    (d,i)->{
+    if(i==6)new AlertDialog.Builder(host).setTitle("Tampilan Kasetip")
+     .setSingleChoiceItems(modes,mode,(dialog,n)->{
+      mode=n;host.prefs.edit().putInt("tape.appearance",n).apply();
+      dialog.dismiss();view.invalidate();
+     }).show();
     if(i==0)view.chooseTheme();
     if(i==1)skins();
     if(i==2)view.spectrumMenu();
@@ -120,7 +128,7 @@ final class Kasetip {
   for(int i=0;i<6;i++){box(c,-2,-18,4,6,0,black);c.rotate(60);}
   c.restore();
  }
- void cassette(Canvas c,float p){
+ void cassette(Canvas c,float p,float songProgress){
   c.save();c.translate(20,207);
   box(c,0,0,320,206,12,black);
   rect.set(2,2,318,204);edge.reset();edge.addRoundRect(rect,10,10,Path.Direction.CW);
@@ -137,7 +145,9 @@ final class Kasetip {
   box(c,111,72,98,40,3,paper);box(c,112,73,96,38,3,black);
   c.save();c.clipRect(114,75,206,109);c.drawColor(paper);
   dot(c,88,92,a,black);dot(c,232,92,b,black);c.restore();
-  wheel(c,88,-degrees(1-p));wheel(c,232,degrees(p));
+  // Reel speed remains visible even in very large libraries.
+  wheel(c,88,-degrees(1-p)+songProgress*3600);
+  wheel(c,232,degrees(p)+songProgress*3600);
   int ink=skin==2||skin==4?black:paper;
   edge.reset();edge.moveTo(65,204);edge.lineTo(76,167);edge.lineTo(244,167);edge.lineTo(255,204);
   outline(c,ink,1.2f);
@@ -153,9 +163,9 @@ final class Kasetip {
  void dial(Canvas c,int x,float v,String name){
   dot(c,x,643,22,black);dot(c,x,643,20,paper);dot(c,x,643,19,black);
   c.save();c.rotate(-135,x,643);
-  for(int i=0;i<=10;i++){box(c,x-.5f,614,1,5,0,black);c.rotate(27,x,643);}
+  for(int i=0;i<=10;i++){box(c,x-.5f,614,1,5,0,fg);c.rotate(27,x,643);}
   c.restore();c.save();c.rotate(270*v-135,x,643);
-  box(c,x-1,625,2,10,0,paper);c.restore();label(c,name,x,681,9,black);
+  box(c,x-1,625,2,10,0,paper);c.restore();label(c,name,x,681,9,fg);
  }
  void meter(Canvas c,int x,float v,String name){
   c.save();c.rotate(-47,x,666);
@@ -167,7 +177,13 @@ final class Kasetip {
  int max(){return Math.max(1,audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));}
  String time(int ms){int s=ms/1000;return s/60+":"+(s%60<10?"0":"")+s%60;}
  void draw(Canvas c){
-  c.drawColor(paper);
+  boolean dark=mode!=0;
+  fg=dark?0xfff4f2ec:black;
+  int surface=mode==2?Color.BLACK:dark?0xff202124:paper;
+  int panel=mode==2?Color.BLACK:black;
+  int rule=dark?0xff646668:black;
+  int accent=dark?0xffff6158:red;
+  c.drawColor(surface);
   scale=Math.min(view.getWidth()/360f,view.getHeight()/740f);
   left=(view.getWidth()-360*scale)/2;top=(view.getHeight()-740*scale)/2;
   c.save();c.translate(left,top);c.scale(scale,scale);
@@ -187,40 +203,41 @@ final class Kasetip {
   if(on&&Math.abs(ms-shown)<450)shown=Math.max(shown,Math.min(target+45,shown+dt*1.05f));
   else shown=ms;
   float p=preview>=0?preview:duration>0?clamp(shown/duration):0;
-  label(c,"DISK",42,33,24,black);dot(c,139,27,3,on?red:black);label(c,"KASETIP",185,32,15,black);
-  label(c,"⚙",332,35,24,black);
-  box(c,0,48,360,1,0,black);box(c,11,59,338,132,5,black);
+  label(c,"DISK",42,33,24,fg);dot(c,139,27,3,on?accent:rule);label(c,"KASETIP",185,32,15,fg);
+  label(c,"⚙",332,35,24,fg);
+  box(c,0,48,360,1,0,rule);box(c,11,59,338,132,5,panel);
   for(int i=0;i<17;i++)box(c,18+20*i,80,.5f,88,0,0x55ffffff);
   for(int i=0;i<6;i++)box(c,18,82+i*17,324,.5f,0,0x55ffffff);
   Spectrum spec=view.swiss.spectrum;
   label(c,spec.mode==3?"OFF":host.allowed?"FREQUENCY SPECTRUM":"KETUK UNTUK IZIN SPEKTRUM",180,74,9,paper);
-  spec.draw(c,on,167,83,paper,red);
+  spec.draw(c,on,167,83,paper,accent);
   label(c,"60          150          400          1K          2.4K          6K          15K",180,183,9,paper);
-  cassette(c,p);
-  label(c,song==null?host.status:song.title,180,446,21,black);
-  if(song!=null)label(c,song.artist,180,467,14,black);
-  box(c,19,492,322,1,0,black);
-  for(int i=0;i<=40;i++)box(c,19+i*8,492-(i%5==0?9:4),1,i%5==0?9:4,0,black);
-  box(c,18+320*p,478,3,21,0,red);
-  label(c,time((int)(duration*p)),37,512,11,black);label(c,time(duration),321,512,11,black);
-  box(c,11,537,338,52,3,black);
+  cassette(c,collection(index,songs.size(),p),p);
+  if(song!=null)label(c,(index+1)+" / "+songs.size(),180,512,11,fg);
+  label(c,song==null?host.status:song.title,180,446,21,fg);
+  if(song!=null)label(c,song.artist,180,467,14,fg);
+  box(c,19,492,322,1,0,fg);
+  for(int i=0;i<=40;i++)box(c,19+i*8,492-(i%5==0?9:4),1,i%5==0?9:4,0,fg);
+  box(c,18+320*p,478,3,21,0,accent);
+  label(c,time((int)(duration*p)),37,512,11,fg);label(c,time(duration),321,512,11,fg);
+  box(c,11,537,338,52,3,panel);
   for(int i=0;i<7;i++){
    int x=12+i*48;
    boolean locked=down==i||i==2&&on||i==3&&ready&&!on&&ms>0;
    int y=locked?545:538;
-   label(c,labels[i],x+23,532,9,black);
-   box(c,x,y,46,586-y,2,locked?0xffd1c9b9:0xffaca492);
-   box(c,x,y,46,locked?39:41,2,locked?0xffddd5c5:paper);
-   if(locked)box(c,x+15,y+2,16,2,1,red);
-   label(c,keys[i],x+23,y+26,16,i==4?red:black);
+   label(c,labels[i],x+23,532,9,fg);
+   box(c,x,y,46,586-y,2,dark?0xff25262a:locked?0xffd1c9b9:0xffaca492);
+   box(c,x,y,46,locked?39:41,2,dark?(locked?0xff292a2e:0xff424449):locked?0xffddd5c5:paper);
+   if(locked)box(c,x+15,y+2,16,2,1,accent);
+   label(c,keys[i],x+23,y+26,16,i==4?accent:fg);
   }
-  box(c,0,602,360,1,0,black);box(c,77,612,206,63,4,black);
+  box(c,0,602,360,1,0,rule);box(c,77,612,206,63,4,panel);
   meter(c,130,spec.meter(0),"LOW");meter(c,230,spec.meter(24),"HIGH");
   dial(c,39,(float)volume()/max(),"VOLUME");dial(c,321,p,"SEEK");
-  box(c,0,692,360,1,0,black);
-  label(c,"KOLEKSI",45,721,11,black);label(c,"ACAK",135,721,11,shuffle?red:black);
-  label(c,"ULANG",225,721,11,repeat?red:black);
-  label(c,"♥",315,723,19,song!=null&&host.prefs.getBoolean(song.uri.toString(),false)?red:black);
+  box(c,0,692,360,1,0,rule);
+  label(c,"KOLEKSI",45,721,11,fg);label(c,"ACAK",135,721,11,shuffle?accent:fg);
+  label(c,"ULANG",225,721,11,repeat?accent:fg);
+  label(c,"♥",315,723,19,song!=null&&host.prefs.getBoolean(song.uri.toString(),false)?accent:fg);
   c.restore();
   if(host.visible){if(on||down>=0)view.postInvalidateOnAnimation();else view.postInvalidateDelayed(180);}
  }
