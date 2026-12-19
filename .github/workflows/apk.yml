@@ -2,7 +2,7 @@ name: DISK APK
 on:
   push:
     branches: [main, feature/kasetip-collection]
-    paths: ['release-0.21.1.txt', 'src/Kasetip.java', '.github/workflows/apk.yml']
+    paths: ['release-0.22.0.txt', 'src/Kasetip.java', '.github/workflows/apk.yml']
 permissions:
   contents: read
 jobs:
@@ -74,10 +74,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.21.1.apk aligned.apk
-          apksigner verify --verbose DISK-0.21.1.apk
-          aapt dump badging DISK-0.21.1.apk | head -8
-          sha256sum DISK-0.21.1.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.22.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.22.0.apk
+          aapt dump badging DISK-0.22.0.apk | head -8
+          sha256sum DISK-0.22.0.apk > SHA256SUMS
           # Build an isolated debug gallery after signing the unmodified release APK.
           python - <<'PY'
           from pathlib import Path
@@ -117,7 +117,7 @@ jobs:
         with:
           name: DISK-Onyx
           path: |
-            DISK-0.21.1.apk
+            DISK-0.22.0.apk
             SHA256SUMS
   stereo:
     needs: build
@@ -161,7 +161,7 @@ jobs:
           EOF
           cat > check.sh <<'EOF'
           set -eu
-          adb install -g DISK-0.21.1.apk
+          adb install -g DISK-0.22.0.apk
           adb shell wm size 1080x1920
           adb shell wm size
           adb shell settings put secure immersive_mode_confirmations confirmed
@@ -673,5 +673,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v0.21.1 || gh release create v0.21.1 DISK-0.21.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.21.1 · Kasetip Flat' --notes 'Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk Mono, Blueprint, Signal, Sunset, Mint, dan Racing. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release view v0.22.0 || gh release create v0.22.0 DISK-0.22.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.22.0 · Kasetip AMOLED' --notes 'Pita mengikuti seluruh koleksi lagu. Penghitung lagu dan pilihan Light, Dark, AMOLED di Tampilan Kasetip. Pengaturan → Tema pemutar → Kasetip. Ketuk kaset untuk Mono, Blueprint, Signal, Sunset, Mint, dan Racing. Tekan lama REW/FF untuk menggulung. Kunci uji baru, hapus versi lama terlebih dahulu. Favorit lokal akan terhapus. DSEG (OFL): https://github.com/keshikan/DSEG · LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
 
+
+          gh release view v0.22.0 --json assets --jq '.assets[].browserDownloadUrl' | grep '/DISK-0.22.0.apk$'
