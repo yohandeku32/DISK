@@ -25,7 +25,7 @@ public class Main extends Activity{
  protected void onPause(){
   visible=false;panel.swiss.endSpin(false);panel.swiss.spectrum.stop();super.onPause();
  }
- protected void onDestroy(){panel.swiss.spectrum.destroy();super.onDestroy();}
+ protected void onDestroy(){panel.swiss.keys.destroy();panel.swiss.spectrum.destroy();super.onDestroy();}
 
  SharedPreferences prefs;
  public void onCreate(Bundle b){
