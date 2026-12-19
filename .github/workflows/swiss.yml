@@ -1,7 +1,7 @@
 name: Swiss Index APK
 on:
   push:
-    branches: [feature/swiss-index]
+    branches: [feature/swiss-index, main]
     paths: ['release-0.23.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
@@ -86,3 +86,25 @@ jobs:
           path: |
             DISK-0.23.0.apk
             SHA256SUMS
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: DISK-Swiss
+      - name: Publish and verify Swiss Index
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS
+          gh release create v0.23.0 DISK-0.23.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.23.0 · Swiss Index' --notes 'Daftar lagu dan favorit, mini player, pengaturan layar penuh dengan pratinjau tema. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.23.0 -p DISK-0.23.0.apk -D verify
+          cp SHA256SUMS verify/
+          cd verify
+          sha256sum -c SHA256SUMS

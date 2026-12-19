@@ -55,6 +55,7 @@ public class Main extends Activity{
  }
  void command(int n){startForegroundService(new Intent(this,Player.class).putExtra("song",n));}
 
+ SwissSettings settingsPage;
  TrackIndex tracks;
  void library(boolean fav){
   panel.swiss.spectrum.stop();
@@ -68,7 +69,7 @@ public class Main extends Activity{
   panel.invalidate();
  }
  @Override public void onBackPressed(){
-  if(tracks!=null)closeLibrary();else super.onBackPressed();
+  if(settingsPage!=null)settingsPage.back();else if(tracks!=null)closeLibrary();else super.onBackPressed();
  }
  class Panel extends View{
   Panel(){super(Main.this);}
@@ -95,74 +96,10 @@ public class Main extends Activity{
    return bag.remove(0);
   }
   final String[] modes={"Acak • A–R","Artwork album","A • Rainbow Silver","B • Classic Silver","C • Handwritten","D • Vintage Recordable","E • Black Titanium","F • Gold Edition","G • Ocean Blue","H • Cherry Red","I • Frosted White","J • Emerald Green","K • Lavender","L • Carbon Black","M • Vintage Orange","N • Crystal Clear","O • Midnight Blue","P • Sakura Pink","Q • Retro Stripe","R • Platinum"};
-  void options(){
-   LinearLayout body=new LinearLayout(Main.this);body.setOrientation(1);
-   int pad=(int)(22*getResources().getDisplayMetrics().density);
-   body.setPadding(pad,pad/2,pad,pad/2);
-
-   String[] choices=java.util.Arrays.copyOf(modes,modes.length+1);
-   choices[modes.length]="S • Mono A (adaptif)";
-   Button choice=new Button(Main.this);choice.setText(choices[swiss.mode]);body.addView(choice);
-   choice.setOnClickListener(v->new AlertDialog.Builder(Main.this).setTitle("Gaya CD").setSingleChoiceItems(choices,swiss.mode,(dlg,n)->{
-    swiss.choose(n);
-    choice.setText(choices[n]);prefs.edit().putInt("swissDiscMode",n).apply();
-    invalidate();dlg.dismiss();
-   }).show());
-   CheckBox lettering=new CheckBox(Main.this);
-   lettering.setText("Tampilkan tulisan dan ukiran CD");
-   lettering.setChecked(swiss.lettering);
-   body.addView(lettering);
-   LinearLayout details=new LinearLayout(Main.this);
-   details.setOrientation(LinearLayout.VERTICAL);
-   details.setVisibility(lettering.isChecked()?VISIBLE:GONE);
-   body.addView(details);
-   lettering.setOnCheckedChangeListener((v,on)->{
-    prefs.edit().putBoolean("swiss.lettering",on).apply();
-    {swiss.lettering=on;swiss.dirty=true;}
-    details.setVisibility(on?VISIBLE:GONE);
-    invalidate();
-   });
-   for(String key:new String[]{"marker","number","discTitle"}){
-    CheckBox check=new CheckBox(Main.this);
-    check.setText(key.equals("marker")?"Tulisan spidol":key.equals("discTitle")?"Judul lagu di CD (ganti artis)":"Nomor acak • B dan D");
-    String option="swiss."+key;
-    check.setChecked(prefs.getBoolean(option,!key.equals("discTitle")));
-    check.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean(option,on).apply();swiss.dirty=true;invalidate();});
-    details.addView(check);
-   }
-   TextView rate=new TextView(Main.this);body.addView(rate);
-   SeekBar bar=new SeekBar(Main.this);bar.setMax(50);bar.setMin(5);
-   bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-    public void onProgressChanged(SeekBar b,int n,boolean user){
-     speed=n/10f;rate.setText(String.format(Locale.getDefault(),"Rotasi CD  %.1f×",speed));invalidate();
-     if(user)prefs.edit().putInt("rpm",n).apply();
-    }
-    public void onStartTrackingTouch(SeekBar b){}
-    public void onStopTrackingTouch(SeekBar b){}
-   });
-   bar.setProgress(Math.round(speed*10));rate.setText(String.format(Locale.getDefault(),"Rotasi CD  %.1f×",speed));body.addView(bar);
-   ScrollView scroll=new ScrollView(Main.this);scroll.addView(body);
-   new AlertDialog.Builder(Main.this).setTitle("Piringan CD").setView(scroll).setPositiveButton("Selesai",null).show();
-  }
-
   int savedTheme=prefs.getInt("playerTheme",1);
   int theme=savedTheme>=1&&savedTheme<=3?savedTheme:1;
   final Swiss swiss=new Swiss(Main.this,this);
   final String[] themes={"Swiss Light","Swiss Dark","Swiss AMOLED"};
-  void chooseTheme(){
-   new AlertDialog.Builder(Main.this).setTitle("Tema pemutar").setSingleChoiceItems(themes,theme-1,(dialog,n)->{
-    theme=n+1;
-    prefs.edit().putInt("playerTheme",theme).apply();
-    dialog.dismiss();invalidate();askSpectrum();
-   }).show();
-  }
-  void askSpectrum(){
-   if(swiss.spectrum.mode!=3&&!allowed)
-    new AlertDialog.Builder(Main.this).setTitle("Spektrum audio")
-     .setMessage("Android memerlukan izin mikrofon untuk membaca spektrum keluaran perangkat, termasuk suara aplikasi lain. DISK tidak menyimpan audio.")
-     .setPositiveButton("Lanjut",(d,i)->requestPermissions(new String[]{record},42))
-     .setNegativeButton("Nanti",null).show();
-  }
   final String[] styles={"A — Linear","B — Retro Digital","C — Fluid","Off"};
   final String[] accentNames={"Merah klasik","Oranye","Kuning emas","Hijau","Toska","Biru","Ungu","Merah muda"};
   // Light and dark variants keep small dots visible on both backgrounds.
@@ -170,45 +107,10 @@ public class Main extends Activity{
   final int[] nightAccents={0xffef4728,0xffff882d,0xffffcf38,0xff48db84,0xff28ddd0,0xff509aff,0xffb088ff,0xffff669e};
   int accentIndex=prefs.getInt("swissAccent",0);
   int accent(int index){return (theme==1?paperAccents:nightAccents)[index];}
-  void chooseAccent(){
-   CharSequence[] items=new CharSequence[accentNames.length];
-   for(int i=0;i<items.length;i++){
-    android.text.SpannableString label=new android.text.SpannableString("●   "+accentNames[i]);
-    label.setSpan(new android.text.style.ForegroundColorSpan(accent(i)),0,1,33);
-    items[i]=label;
-   }
-   new AlertDialog.Builder(Main.this).setTitle("Warna aksen Swiss")
-    .setSingleChoiceItems(items,accentIndex,(dialog,index)->{
-     accentIndex=index;
-     prefs.edit().putInt("swissAccent",index).apply();
-     invalidate();dialog.dismiss();
-    }).setNegativeButton("Batal",null).show();
-  }
-  void spectrumMenu(){
-   Spectrum spec=swiss.spectrum;
-   new AlertDialog.Builder(Main.this).setTitle("Spektrum audio").setSingleChoiceItems(styles,spec.mode,(d,n)->{
-    spec.mode=n;spec.retry();prefs.edit().putInt("spectrum",n).apply();
-    d.dismiss();if(n==3)spec.stop();else askSpectrum();invalidate();
-   }).show();
-  }
   void settings(){
-   String[] entries=new String[]{"Koleksi musik","Favorit","Pindai ulang dan hentikan musik","Piringan CD dan rotasi","Tema pemutar • "+themes[theme-1],"Spektrum audio • "+styles[swiss.spectrum.mode],"Warna aksen • "+accentNames[accentIndex],"Badge Hi-Res / Lossless • "+(swiss.badges?"On":"Off"),"Info DISK"};
-   new AlertDialog.Builder(Main.this).setTitle("Pengaturan").setItems(entries,(a,i)->{
-    if(i<2)library(i==1);
-    else if(i==2){stopService(new Intent(Main.this,Player.class));postDelayed(()->scan(),350);}
-   else if(i==3)options();
-
-    else if(i==4)chooseTheme();
-    else if(i==5)spectrumMenu();
-    else if(i==6)chooseAccent();
-    else if(i==7){
-     swiss.badges=!swiss.badges;
-     prefs.edit().putBoolean("swissBadges",swiss.badges).apply();
-     invalidate();
-     android.widget.Toast.makeText(Main.this,swiss.badges?"Badge aktif":"Badge nonaktif",0).show();
-    }
-    else new AlertDialog.Builder(Main.this).setTitle("DISK 0.23.0").setMessage("Pemutar pribadi • LibVLC\nTema penggemar independen. Tidak berafiliasi dengan Sony.").setPositiveButton("Tutup",null).show();
-   }).show();
+   swiss.spectrum.stop();
+   settingsPage=new SwissSettings(Main.this);
+   setContentView(settingsPage);
   }
   final Paint sheen=new Paint(7);
   void finishDisc(Canvas c){

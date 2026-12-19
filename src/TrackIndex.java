@@ -71,7 +71,7 @@ final class TrackIndex extends LinearLayout {
   search.setHintTextColor(ink);search.setTextColor(ink);search.setVisibility(GONE);
   top.addView(search,new LayoutParams(0,-2,1));
   ImageButton find=new ImageButton(main);
-  find.setBackgroundColor(paper);find.setImageResource(android.R.drawable.ic_menu_search);
+  find.setTag("search");find.setBackgroundColor(paper);find.setImageResource(android.R.drawable.ic_menu_search);
   find.setColorFilter(ink);find.setContentDescription("Cari lagu atau artis");
   top.addView(find,dp(48),-1);
   find.setOnClickListener(v->{
@@ -93,7 +93,7 @@ final class TrackIndex extends LinearLayout {
    }
   };
   settings.setContentDescription("Pengaturan");top.addView(settings,dp(48),-1);
-  settings.setOnClickListener(v->{main.closeLibrary();main.panel.settings();});
+  settings.setOnClickListener(v->{main.panel.settings();});
   rule();
   LinearLayout meta=line(this,42);
   text(meta,"■ ",18,false,-2).setTextColor(accent);
