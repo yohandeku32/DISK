@@ -143,10 +143,21 @@ jobs:
           adb shell wm dismiss-keyguard
           adb shell input keyevent KEYCODE_HOME
           sleep 4
-          adb shell input swipe 360 1320 360 230 350
-          sleep 2
+          adb shell wm density 320
+          sleep 4
+          for start in 1040 850 1150 700; do
+            adb shell input keyevent KEYCODE_HOME
+            sleep 1
+            adb shell input swipe 320 "$start" 320 120 220
+            sleep 3
+            adb shell uiautomator dump /sdcard/icons.xml
+            if adb shell cat /sdcard/icons.xml | grep -qi DISK; then break; fi
+            adb shell input keyevent KEYCODE_ALL_APPS
+            sleep 2
+            adb shell uiautomator dump /sdcard/icons.xml
+            if adb shell cat /sdcard/icons.xml | grep -qi DISK; then break; fi
+          done
           adb exec-out screencap -p > launcher.png
-          adb shell uiautomator dump /sdcard/icons.xml
           adb pull /sdcard/icons.xml icons.xml
           python3 - <<'PY'
           from PIL import Image
@@ -155,7 +166,7 @@ jobs:
           nodes=list(ET.parse('icons.xml').iter('node'))
           print([n.get('text') for n in nodes])
           for node in nodes:
-              if 'DISK' not in [node.get('text'),node.get('content-desc')]: continue
+              if 'DISK' not in (node.get('text','')+node.get('content-desc','')).upper(): continue
               x,y,r,b=map(int,re.findall('[0-9]+',node.get('bounds')))
               px=[im.getpixel((i,j)) for j in range(y,b) for i in range(x,r)]
               orange=sum(a>215 and 35<b<110 and c<85 for a,b,c in px)
@@ -166,6 +177,8 @@ jobs:
           else: raise AssertionError('Orbit icon missing in app drawer')
           PY
           adb shell input keyevent KEYCODE_HOME
+          adb shell wm density reset
+          sleep 3
           for f in AAshort.flac AlphaALAC.m4a BetaFLAC.flac; do
             adb push "$f" /sdcard/Music/
             adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Music/$f
