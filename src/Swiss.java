@@ -33,7 +33,7 @@ final class Swiss {
  final Reel reel;
  boolean lettering,badges;
  private final Vinyl vinyl;
- Swiss(Main host,Main.Panel view){reel=new Reel(host.prefs);vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;}
+ Swiss(Main host,Main.Panel view){keys=new PianoKeys(host);reel=new Reel(host.prefs);vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;}
 
  static final class Info {
   String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
@@ -186,7 +186,7 @@ final class Swiss {
   path.reset();path.moveTo(x+sign*8,y);path.lineTo(x-sign*6,y-9);path.lineTo(x-sign*6,y+9);
   path.close();pen.setColor(color);c.drawPath(path,pen);
  }
- final PianoKeys keys=new PianoKeys();
+ final PianoKeys keys;
  private void controls(boolean on){
   if(keys.update(shuffle,on,repeat))view.postInvalidateOnAnimation();
   pen.setStyle(Paint.Style.FILL);

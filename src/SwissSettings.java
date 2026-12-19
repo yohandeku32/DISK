@@ -96,7 +96,7 @@ final class SwissSettings extends LinearLayout {
   addView(scroll,new LayoutParams(-1,0,1));
   LinearLayout meta=line(body,44);
   TextView mark=label("■ ",18,false);mark.setTextColor(accent);meta.addView(mark);
-  meta.addView(label("SYSTEM / 0.30.0",13,false),new LayoutParams(0,-2,1));
+  meta.addView(label("SYSTEM / 0.30.1",13,false),new LayoutParams(0,-2,1));
   meta.addView(new View(host){
    final Paint paint=new Paint();
    protected void onDraw(Canvas c){
@@ -122,7 +122,7 @@ final class SwissSettings extends LinearLayout {
     row("Spektrum",panel.styles[swiss.spectrum.mode]+"  ›",()->show(SPECTRUM));
     toggle("Hi-Res / Lossless","swissBadges",swiss.badges,()->swiss.badges=!swiss.badges);
     toggle("Suara klik tombol",PianoKeys.SOUND,prefs.getBoolean(PianoKeys.SOUND,true),()->{});
-    section("SISTEM");row("Info DISK","0.30.0  ›",()->show(INFO));break;
+    section("SISTEM");row("Info DISK","0.30.1  ›",()->show(INFO));break;
    case THEME:
     preview();
     for(int i=0;i<3;i++){
@@ -180,7 +180,7 @@ final class SwissSettings extends LinearLayout {
     });
     row("Batal","←",()->show(ROOT));break;
    case INFO:
-    note("DISK 0.30.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
+    note("DISK 0.30.1\nSwiss Index · LibVLC · FFmpegKit\n\nSuara tombol Casio AS-51R oleh OneKellyOrdered (CC0)\nFreesound 624637\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
   }
   scroll.post(()->scroll.scrollTo(0,offset));
  }
