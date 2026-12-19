@@ -31,9 +31,10 @@ final class Swiss {
  private static final ThreadPoolExecutor reader=new ThreadPoolExecutor(1,1,15,TimeUnit.SECONDS,
     new ArrayBlockingQueue<Runnable>(1),new ThreadPoolExecutor.DiscardOldestPolicy());
  static {reader.allowCoreThreadTimeOut(true);}
+ final Reel reel;
  boolean lettering,badges;
  private final Vinyl vinyl;
- Swiss(Main host,Main.Panel view){vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;}
+ Swiss(Main host,Main.Panel view){reel=new Reel(host.prefs);vinyl=new Vinyl(host);lettering=host.prefs.getBoolean("swiss.lettering",false);badges=host.prefs.getBoolean("swissBadges",true);spectrum=new Spectrum(host);this.host=host;this.view=view;}
 
  static final class Info {
   String engraving="DISK",quality="",album="",format="—",channels="—",rate="—",depth="—";
@@ -178,7 +179,9 @@ final class Swiss {
  }
  private void disc(float x,float y){
   c.save();c.translate(x,y);
-  monoDisc();c.restore();
+  if(reel.style==Reel.MONO)monoDisc();
+  else reel.draw(c,0,0,85,view.angle,view.theme,accent);
+  c.restore();
  }
  private void triangle(float x,float y,float sign,int color){
   path.reset();path.moveTo(x+sign*8,y);path.lineTo(x-sign*6,y-9);path.lineTo(x-sign*6,y+9);

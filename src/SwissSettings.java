@@ -95,7 +95,7 @@ final class SwissSettings extends LinearLayout {
   addView(scroll,new LayoutParams(-1,0,1));
   LinearLayout meta=line(body,44);
   TextView mark=label("■ ",18,false);mark.setTextColor(accent);meta.addView(mark);
-  meta.addView(label("SYSTEM / 0.23.0",13,false),new LayoutParams(0,-2,1));
+  meta.addView(label("SYSTEM / 0.24.0",13,false),new LayoutParams(0,-2,1));
   meta.addView(new View(host){
    final Paint paint=new Paint();
    protected void onDraw(Canvas c){
@@ -115,11 +115,11 @@ final class SwissSettings extends LinearLayout {
     section("TAMPILAN");
     row("Tema",panel.themes[panel.theme-1]+"  ›",()->show(THEME));
     row("Warna aksen",panel.accentNames[panel.accentIndex]+"  ›",accent,()->show(COLOR));
-    row("Piringan",speed()+"  ›",()->show(DISC));
+    row("Piringan",Reel.names[swiss.reel.style]+"  ›",()->show(DISC));
     section("AUDIO");
     row("Spektrum",panel.styles[swiss.spectrum.mode]+"  ›",()->show(SPECTRUM));
     toggle("Hi-Res / Lossless","swissBadges",swiss.badges,()->swiss.badges=!swiss.badges);
-    section("SISTEM");row("Info DISK","0.23.0  ›",()->show(INFO));break;
+    section("SISTEM");row("Info DISK","0.24.0  ›",()->show(INFO));break;
    case THEME:
     preview();
     for(int i=0;i<3;i++){
@@ -157,7 +157,7 @@ final class SwissSettings extends LinearLayout {
     });
     row("Batal","←",()->show(ROOT));break;
    case INFO:
-    note("DISK 0.23.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
+    note("DISK 0.24.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
   }
   scroll.post(()->scroll.scrollTo(0,offset));
  }
@@ -171,7 +171,14 @@ final class SwissSettings extends LinearLayout {
  }
  String speed(){return String.format(Locale.US,"%.1f×",panel.speed);}
  void disc(){
-  section("MONO ADAPTIF");
+  preview();
+  section("GAYA PIRINGAN");
+  for(int i=0;i<Reel.names.length;i++){
+   int n=i;
+   row(Reel.names[i],swiss.reel.style==n?"✓":"",()->{
+    swiss.reel.style=n;save(Reel.KEY,n);show(DISC);
+   });
+  }
   TextView rate=label("ROTASI   "+speed(),15,false);line(body,42).addView(rate);
   SeekBar slider=new SeekBar(host);slider.setMin(5);slider.setMax(50);slider.setProgress(Math.round(panel.speed*10));
   slider.setContentDescription("Kecepatan rotasi");
@@ -186,23 +193,20 @@ final class SwissSettings extends LinearLayout {
    public void onStopTrackingTouch(SeekBar b){}
   });
   body.addView(slider,-1,dp(48));rule(body);
-  toggle("Ukiran Mono","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
+  if(swiss.reel.style==Reel.MONO)toggle("Ukiran Mono","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
  }
  void preview(){
   LinearLayout l=line(body,162);
   l.addView(new View(host){
    final Paint p=new Paint(1);
    protected void onDraw(Canvas c){
-    float r=Math.min(getWidth(),getHeight())*.46f;
-    c.translate(getWidth()/2f,getHeight()/2f);
-    p.setColor(ink);c.drawCircle(0,0,r,p);p.setColor(paper);c.drawCircle(0,0,r*.14f,p);
-    p.setStyle(Paint.Style.STROKE);c.drawCircle(0,0,r*.94f,p);c.drawCircle(0,0,r*.27f,p);p.setStyle(Paint.Style.FILL);
+    swiss.reel.draw(c,getWidth()/2f,getHeight()/2f,Math.min(getWidth(),getHeight())*.46f,0,panel.theme,accent);
    }
   },new LayoutParams(0,dp(144),1));
   LinearLayout detail=new LinearLayout(host);detail.setOrientation(VERTICAL);
   l.addView(detail,new LayoutParams(0,-2,1));
   detail.addView(label(panel.themes[panel.theme-1].toUpperCase(Locale.ROOT),16,true),-1,dp(44));
-  rule(detail);detail.addView(label("CD   "+speed(),14,false),-1,dp(44));rule(detail);
+  rule(detail);detail.addView(label(speed(),14,false),-1,dp(44));rule(detail);
   TextView active=label("●  AKTIF",14,false);active.setTextColor(accent);detail.addView(active,-1,dp(44));
   rule(body);
  }
