@@ -15,6 +15,7 @@ public class Main extends Activity{
  String permission=Build.VERSION.SDK_INT>=33?"android.permission.READ_MEDIA_AUDIO":"android.permission.READ_EXTERNAL_STORAGE";
  String status="Membaca koleksi…";
  Panel panel;
+ PlayerStage stage;
  boolean visible,allowed;
  final String record="android.permission.RECORD_AUDIO";
  protected void onResume(){
@@ -30,7 +31,8 @@ public class Main extends Activity{
  public void onCreate(Bundle b){
   super.onCreate(b);
   prefs=getSharedPreferences("disk",0);
-  panel=new Panel();setContentView(panel);
+  panel=new Panel();stage=new PlayerStage(this);setContentView(stage);
+  stage.post(()->stage.prepare(false));
   getWindow().getDecorView().setSystemUiVisibility(4102);
   if(songs.isEmpty())scan();
  }
@@ -44,7 +46,7 @@ public class Main extends Activity{
     while(c!=null&&c.moveToNext())list.add(new Song(ContentUris.withAppendedId(base,c.getLong(0)),c.getString(1),c.getString(2),c.getInt(3)));
    }catch(Exception ignored){}
    runOnUiThread(()->{if(isDestroyed())return;
-    if(live==null){songs=list;index=0;resetOrder();if(tracks!=null)tracks.reload();}
+    if(live==null){songs=list;index=0;resetOrder();if(stage.library!=null)stage.library.reload();}
     status="Belum ada musik · Ketuk untuk pindai";panel.invalidate();
    });
   }).start();
@@ -61,12 +63,11 @@ public class Main extends Activity{
  TrackIndex tracks;
  void library(boolean fav){
   panel.swiss.spectrum.stop();
-  tracks=new TrackIndex(this,fav);
-  setContentView(tracks);
+  stage.showList(fav);
+  if(!stage.isAttachedToWindow())setContentView(stage);
  }
  void closeLibrary(){
-  tracks=null;
-  setContentView(panel);
+  stage.showPlayer();
   getWindow().getDecorView().setSystemUiVisibility(4102);
   panel.invalidate();
  }
@@ -75,7 +76,7 @@ public class Main extends Activity{
  }
  class Panel extends View{
   Panel(){super(Main.this);}
-  float angle;long last;
+  final ReelMotion motor=new ReelMotion();
   String time(int ms){return String.format(Locale.US,"%02d:%02d",ms/60000,ms/1000%60);}
   float speed=prefs.getInt("rpm",20)/10f;
   int savedTheme=prefs.getInt("playerTheme",1);
@@ -94,6 +95,7 @@ public class Main extends Activity{
    swiss.spectrum.stop();
    settingsPage=new SwissSettings(Main.this);
    setContentView(settingsPage);
+   stage.discard();
   }
   protected void onDraw(Canvas c){
     swiss.draw(c,theme,songs.isEmpty()?null:songs.get(index),status);

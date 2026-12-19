@@ -1,8 +1,8 @@
-name: Playback Resume APK
+name: Fluid Player APK
 on:
   push:
-    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, fix/resume, main]
-    paths: ['release-0.25.1.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
+    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/fluid-player, main]
+    paths: ['release-0.26.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
 jobs:
@@ -63,6 +63,8 @@ jobs:
           java -ea -cp "$RUNNER_TEMP" id.deku.disk.Check
           javac -d /tmp/tape src/Tape.java checks/TapeTest.java
           java -ea -cp /tmp/tape id.deku.disk.TapeTest
+          javac -d /tmp/motion src/ReelMotion.java checks/ReelMotionTest.java
+          java -ea -cp /tmp/motion id.deku.disk.ReelMotionTest
           gradle assembleRelease --no-daemon
           cp build/outputs/apk/release/*-unsigned.apk aligned.apk
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -73,10 +75,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.25.1.apk aligned.apk
-          apksigner verify --verbose DISK-0.25.1.apk
-          aapt dump badging DISK-0.25.1.apk | head -8
-          sha256sum DISK-0.25.1.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.26.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.26.0.apk
+          aapt dump badging DISK-0.26.0.apk | head -8
+          sha256sum DISK-0.26.0.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
           grep -F "Lid/deku/disk/AccentPicker;" classes.txt
@@ -87,7 +89,7 @@ jobs:
         with:
           name: DISK-Swiss
           path: |
-            DISK-0.25.1.apk
+            DISK-0.26.0.apk
             SHA256SUMS
   publish:
     if: github.ref == 'refs/heads/main'
@@ -99,20 +101,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Swiss
-      - name: Publish and verify Playback Resume
+      - name: Publish and verify Fluid Player
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.25.1 DISK-0.25.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.25.1 · Playback Resume' --notes 'Perbaikan jeda saat melanjutkan lagu dan sampul untuk pemutar media Android. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
-          gh release download v0.25.1 -p DISK-0.25.1.apk -D verify
+          gh release create v0.26.0 DISK-0.26.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.26.0 · Fluid Player' --notes 'Putaran piringan bertahap saat play dan pause. Geser turun dari judul untuk membuka mini player. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.26.0 -p DISK-0.26.0.apk -D verify
           cp SHA256SUMS verify/
           cd verify
           sha256sum -c SHA256SUMS
   resume-test:
-    if: github.ref == 'refs/heads/fix/resume'
+    if: github.ref == 'refs/heads/feature/fluid-player'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 14
@@ -132,7 +134,7 @@ jobs:
           cat > check.sh <<'SCRIPT'
           set -eu
           trap 'adb logcat -d -s DISK:I AndroidRuntime:E; adb shell dumpsys media_session | grep -E "state=|description=" || true' EXIT
-          adb install -g DISK-0.25.1.apk
+          adb install -g DISK-0.26.0.apk
           adb shell wm size 720x1560
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm dismiss-keyguard
@@ -163,6 +165,33 @@ jobs:
             adb shell cmd media_session dispatch next
             sleep 4
           done
+          adb shell input swipe 350 340 350 475 700
+          sleep 1
+          adb shell uiautomator dump /sdcard/small.xml
+          adb shell test -s /sdcard/small.xml
+          if adb shell cat /sdcard/small.xml | grep -q 'text="TRACKS"'; then exit 1; fi
+          adb shell input swipe 350 340 350 1150 1200
+          sleep 1
+          adb shell cmd media_session dispatch pause
+          sleep 2
+          adb shell uiautomator dump /sdcard/list.xml
+          adb shell test -s /sdcard/list.xml
+          adb shell cat /sdcard/list.xml | grep -q 'text="TRACKS"'
+          adb pull /sdcard/list.xml list.xml
+          python3 - <<'PY'
+          import re, subprocess, xml.etree.ElementTree as ET
+          nodes=list(ET.parse('list.xml').iter('node'))
+          for n in nodes:
+              print(n.get('text'), n.get('content-desc'), n.get('bounds'))
+          d=next(n for n in nodes if n.get('content-desc')=='Buka pemutar utama')
+          x,y,r,b=map(int,re.findall('[0-9]+',d.get('bounds')))
+          subprocess.run(['adb','shell','input','tap',str((x+r)//2),str((y+b)//2)],check=True)
+          PY
+          sleep 1
+          adb shell uiautomator dump /sdcard/player.xml
+          adb shell test -s /sdcard/player.xml
+          if adb shell cat /sdcard/player.xml | grep -q 'text="TRACKS"'; then adb shell cat /sdcard/player.xml; exit 1; fi
+          echo "Short drag, collapse and mini player expansion passed"
           SCRIPT
       - uses: reactivecircus/android-emulator-runner@v2
         with:
