@@ -106,7 +106,7 @@ jobs:
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.25.1 DISK-0.25.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.25.1 · Playback Resume' --notes 'Perbaikan jeda saat melanjutkan lagu, fokus audio dan respons tombol play/pause. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release create v0.25.1 DISK-0.25.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.25.1 · Playback Resume' --notes 'Perbaikan jeda saat melanjutkan lagu dan sampul untuk pemutar media Android. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
           gh release download v0.25.1 -p DISK-0.25.1.apk -D verify
           cp SHA256SUMS verify/
           cd verify
@@ -125,8 +125,10 @@ jobs:
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           pip install imageio-ffmpeg==0.6.0
           ff=$(python -c "import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())")
-          "$ff" -f lavfi -i sine=frequency=400:duration=90 -ac 2 -ar 48000 -metadata title=AlphaALAC -c:a alac AlphaALAC.m4a
-          "$ff" -f lavfi -i sine=frequency=500:duration=90 -ac 2 -ar 96000 -sample_fmt s32 -metadata title=BetaFLAC -c:a flac BetaFLAC.flac
+          "$ff" -f lavfi -i color=c=red:s=480x480 -frames:v 1 red.jpg
+          "$ff" -f lavfi -i color=c=blue:s=480x480 -frames:v 1 blue.jpg
+          "$ff" -f lavfi -i sine=frequency=400:duration=90 -i red.jpg -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -ac 2 -ar 48000 -metadata title=AlphaALAC -c:a alac AlphaALAC.m4a
+          "$ff" -f lavfi -i sine=frequency=500:duration=90 -i blue.jpg -map 0:a -map 1:v -c:v copy -disposition:v attached_pic -ac 2 -ar 96000 -sample_fmt s32 -metadata title=BetaFLAC -c:a flac BetaFLAC.flac
           cat > check.sh <<'SCRIPT'
           set -eu
           trap 'adb logcat -d -s DISK:I AndroidRuntime:E; adb shell dumpsys media_session | grep -E "state=|description=" || true' EXIT
@@ -145,6 +147,8 @@ jobs:
           sleep 5
           for song in AlphaALAC BetaFLAC; do
             adb shell dumpsys media_session | grep "$song"
+            adb shell dumpsys notification --noredact | grep -iE 'largeIcon|android.largeIcon' | head -8 || true
+            adb logcat -d -s DISK:I | grep 'Session artwork '
             for delay in 1 3; do
               adb shell input tap 360 1360
               sleep "$delay"

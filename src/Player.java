@@ -1,5 +1,7 @@
 package id.deku.disk;
 import android.app.*;
+import android.graphics.Bitmap;
+import java.util.concurrent.*;
 import android.content.*;
 import android.media.*;
 import android.media.session.*;
@@ -42,7 +44,31 @@ public class Player extends Service {
  void stopScratch(){
   if(scratching!=null){scratching.stop();scratching=null;}
  }
+ final ExecutorService artWorker=Executors.newSingleThreadExecutor();
+ final Handler mainHandler=new Handler(Looper.getMainLooper());
+ final android.util.LruCache<Uri,Bitmap> covers=new android.util.LruCache<>(4);
+ Future<?> pendingCover;
+ Bitmap cover,publishedCover;
+ Song publishedSong;
+ int publishedDuration=-1,artGeneration;
+ void loadCover(Song song){
+  if(cover!=null)return;
+  int generation=artGeneration;
+  pendingCover=artWorker.submit(()->{
+   Bitmap result=AlbumArt.read(getApplicationContext(),song.uri);
+   if(result==null||Thread.currentThread().isInterrupted())return;
+   mainHandler.post(()->{
+    if(live!=this||generation!=artGeneration||mp==null)return;
+    covers.put(song.uri,result);
+    cover=result;
+    update();
+   });
+  });
+ }
  void closeTrack(){
+  artGeneration++;
+  if(pendingCover!=null)pendingCover.cancel(true);
+  pendingCover=null;cover=null;
   stopScratch();
   active=ready=wanted=false;resumedAt=-1;
   if(mp!=null){mp.setEventListener(null);mp.release();mp=null;}
@@ -104,6 +130,7 @@ public class Player extends Service {
    queued=-1;
   }
   index=Math.floorMod(n,songs.size());
+  cover=covers.get(songs.get(index).uri);
   update();
   try{
    fd=getContentResolver().openFileDescriptor(songs.get(index).uri,"r");
@@ -142,6 +169,7 @@ public class Player extends Service {
     }
    });
    play();
+   loadCover(songs.get(index));
   }catch(Exception e){android.util.Log.e("DISK","Open audio",e);fail();}
  }
  void fail(){closeTrack();android.widget.Toast.makeText(this,"Tidak dapat membaca audio. Periksa izin atau berkas lagu.",0).show();stopSelf();}
@@ -173,14 +201,31 @@ public class Player extends Service {
  void seek(int p){stopScratch();if(ready){mp.setTime(p);update();}}
  void update(){
   Song s=songs.get(index);
-  session.setMetadata(new MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE,s.title).putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist).putLong(MediaMetadata.METADATA_KEY_DURATION,ready?duration():0).build());
+  int length=ready?duration():s.length;
+  if(publishedSong!=s||publishedCover!=cover||publishedDuration!=length){
+   MediaMetadata.Builder metadata=new MediaMetadata.Builder()
+    .putString(MediaMetadata.METADATA_KEY_TITLE,s.title)
+    .putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist)
+    .putLong(MediaMetadata.METADATA_KEY_DURATION,length);
+   if(cover!=null){
+    metadata.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART,cover);
+    metadata.putBitmap(MediaMetadata.METADATA_KEY_ART,cover);
+   }
+   session.setMetadata(metadata.build());
+   if(cover!=null&&cover!=publishedCover){
+    MediaMetadata snapshot=session.getController().getMetadata();
+    Bitmap image=snapshot==null?null:snapshot.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
+    if(image!=null)android.util.Log.i("DISK","Session artwork "+image.getWidth()+"x"+image.getHeight());
+   }
+   publishedSong=s;publishedCover=cover;publishedDuration=length;
+  }
   session.setPlaybackState(new PlaybackState.Builder().setActions(2|4|16|32|256|512).setState(playing()?3:ready?2:6,ready?position():0,playing()?1:0).build());
   PendingIntent pi=PendingIntent.getActivity(this,0,new Intent(this,Main.class),PendingIntent.FLAG_IMMUTABLE);
-  Notification note=new Notification.Builder(this,"disk").setSmallIcon(android.R.drawable.ic_media_play).setContentTitle(s.title).setContentText(s.artist).setContentIntent(pi).setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())).addAction(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Jeda":"Putar",PendingIntent.getService(this,0,new Intent(this,Player.class),PendingIntent.FLAG_IMMUTABLE)).build();
+  Notification note=new Notification.Builder(this,"disk").setSmallIcon(android.R.drawable.ic_media_play).setLargeIcon(cover).setOnlyAlertOnce(true).setContentTitle(s.title).setContentText(s.artist).setContentIntent(pi).setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken())).addAction(playing()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play,playing()?"Jeda":"Putar",PendingIntent.getService(this,0,new Intent(this,Player.class),PendingIntent.FLAG_IMMUTABLE)).build();
   startForeground(1,note);
  }
  public void onDestroy(){
   live=null;ready=false;unregisterReceiver(noisy);releaseFocus();
-  closeTrack();engine.release();session.release();super.onDestroy();
+  closeTrack();artWorker.shutdownNow();covers.evictAll();mainHandler.removeCallbacksAndMessages(null);engine.release();session.release();super.onDestroy();
  }
 }
