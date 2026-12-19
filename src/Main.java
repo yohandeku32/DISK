@@ -73,8 +73,8 @@ public class Main extends Activity{
  class Panel extends View{
   Panel(){super(Main.this);}
   Paint p=new Paint(7);
-  int white=-1,gray=0xffbcbac2,purple=0xff872aff;
-  float scale,angle;long last;
+  int white=-1;
+  float angle;long last;
   void circle(Canvas c,float x,float y,float r,int color){p.setColor(color);c.drawCircle(x,y,r,p);}
   String time(int ms){return String.format(Locale.US,"%02d:%02d",ms/60000,ms/1000%60);}
   void finishPaint(){p.setShader(null);p.setStyle(Paint.Style.FILL);}
