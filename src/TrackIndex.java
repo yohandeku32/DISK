@@ -146,13 +146,9 @@ final class TrackIndex extends LinearLayout {
   LinearLayout mini=line(this,wide?54:78);
   mini.setOnClickListener(v->main.closeLibrary());
   disc=new View(main){
-   final Paint p=new Paint(1);
    protected void onDraw(Canvas c){
-    float r=getWidth()/2f;c.translate(r,r);
-    p.setColor(ink);c.drawCircle(0,0,r,p);
-    p.setColor(paper);c.drawCircle(0,0,r*.14f,p);c.drawCircle(0,-r*.72f,dp(1.5f),p);
-    p.setStyle(Paint.Style.STROKE);c.drawCircle(0,0,r*.91f,p);c.drawCircle(0,0,r*.29f,p);
-    p.setStyle(Paint.Style.FILL);
+    float r=getWidth()/2f;
+    host.panel.swiss.reel.draw(c,r,r,r,0,host.panel.theme,accent);
    }
   };
   spin.setInterpolator(new android.view.animation.LinearInterpolator());

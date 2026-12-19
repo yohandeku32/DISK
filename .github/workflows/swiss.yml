@@ -1,8 +1,8 @@
-name: Swiss Index APK
+name: Open Reel APK
 on:
   push:
-    branches: [feature/swiss-index, main]
-    paths: ['release-0.23.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
+    branches: [feature/swiss-index, feature/mono-only, main]
+    paths: ['release-0.24.0.txt', 'src/**', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
 jobs:
@@ -73,18 +73,20 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.23.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.23.0.apk
-          aapt dump badging DISK-0.23.0.apk | head -8
-          sha256sum DISK-0.23.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.24.0.apk aligned.apk
+          apksigner verify --verbose DISK-0.24.0.apk
+          aapt dump badging DISK-0.24.0.apk | head -8
+          sha256sum DISK-0.24.0.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
-          if grep -E 'Lid/deku/disk/(Kasetip|BackgroundPicker|LayoutEditor|Tape|Stereo)' classes.txt; then exit 1; fi
+          grep -F "Lid/deku/disk/Reel;" classes.txt
+          if unzip -Z1 aligned.apk | grep -E 'assets/(discs.webp|DiskInk.ttf|Kalam-Bold.ttf|PermanentMarker-Regular.ttf)'; then exit 1; fi
+          if grep -E 'Lid/deku/disk/(Kasetip|BackgroundPicker|LayoutEditor|Tape|Stereo|DiscSurface|DiscText|Labels)' classes.txt; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: DISK-Swiss
           path: |
-            DISK-0.23.0.apk
+            DISK-0.24.0.apk
             SHA256SUMS
   publish:
     if: github.ref == 'refs/heads/main'
@@ -96,15 +98,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Swiss
-      - name: Publish and verify Swiss Index
+      - name: Publish and verify Open Reel
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.23.0 DISK-0.23.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.23.0 · Swiss Index' --notes 'Daftar lagu dan favorit, mini player, pengaturan layar penuh dengan pratinjau tema. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
-          gh release download v0.23.0 -p DISK-0.23.0.apk -D verify
+          gh release create v0.24.0 DISK-0.24.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.24.0 · Open Reel' --notes 'Pengaturan → Piringan: A Classic, F Index, E Orbit dan Mono Adaptif. Desain CD lama dikeluarkan dari APK. Swiss Light, Dark, AMOLED. Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.24.0 -p DISK-0.24.0.apk -D verify
           cp SHA256SUMS verify/
           cd verify
           sha256sum -c SHA256SUMS

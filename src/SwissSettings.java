@@ -14,16 +14,13 @@ final class SwissSettings extends LinearLayout {
  final ScrollView scroll;
  final LinearLayout body;
  final TextView back;
- final String[] designs;
  int ink,paper,accent,number,rootScroll;
  String page="";
- final static String ROOT="SETTINGS",THEME="TEMA",COLOR="WARNA AKSEN",DISC="PIRINGAN CD",
-  STYLE="GAYA CD",SPECTRUM="SPEKTRUM",SCAN="PINDAI ULANG",INFO="INFO DISK",MIC="IZIN AUDIO";
+ final static String ROOT="SETTINGS",THEME="TEMA",COLOR="WARNA AKSEN",DISC="PIRINGAN",
+  SPECTRUM="SPEKTRUM",SCAN="PINDAI ULANG",INFO="INFO DISK",MIC="IZIN AUDIO";
 
  SwissSettings(Main h){
   super(h);host=h;panel=h.panel;swiss=panel.swiss;prefs=h.prefs;
-  designs=java.util.Arrays.copyOf(panel.modes,panel.modes.length+1);
-  designs[panel.modes.length]="S • Mono A (adaptif)";
   setOrientation(VERTICAL);
   back=label("←  KEMBALI",14,false);
   back.setOnClickListener(v->back());
@@ -67,7 +64,6 @@ final class SwissSettings extends LinearLayout {
   rule(body);
  }
  void back(){
-  if(page.equals(STYLE)){show(DISC);return;}
   if(page.equals(MIC)){show(SPECTRUM);return;}
   if(!page.equals(ROOT)){show(ROOT);return;}
   host.settingsPage=null;
@@ -99,7 +95,7 @@ final class SwissSettings extends LinearLayout {
   addView(scroll,new LayoutParams(-1,0,1));
   LinearLayout meta=line(body,44);
   TextView mark=label("■ ",18,false);mark.setTextColor(accent);meta.addView(mark);
-  meta.addView(label("SYSTEM / 0.23.0",13,false),new LayoutParams(0,-2,1));
+  meta.addView(label("SYSTEM / 0.24.0",13,false),new LayoutParams(0,-2,1));
   meta.addView(new View(host){
    final Paint paint=new Paint();
    protected void onDraw(Canvas c){
@@ -119,17 +115,17 @@ final class SwissSettings extends LinearLayout {
     section("TAMPILAN");
     row("Tema",panel.themes[panel.theme-1]+"  ›",()->show(THEME));
     row("Warna aksen",panel.accentNames[panel.accentIndex]+"  ›",accent,()->show(COLOR));
-    row("Piringan CD",speed()+"  ›",()->show(DISC));
+    row("Piringan",Reel.names[swiss.reel.style]+"  ›",()->show(DISC));
     section("AUDIO");
     row("Spektrum",panel.styles[swiss.spectrum.mode]+"  ›",()->show(SPECTRUM));
     toggle("Hi-Res / Lossless","swissBadges",swiss.badges,()->swiss.badges=!swiss.badges);
-    section("SISTEM");row("Info DISK","0.23.0  ›",()->show(INFO));break;
+    section("SISTEM");row("Info DISK","0.24.0  ›",()->show(INFO));break;
    case THEME:
     preview();
     for(int i=0;i<3;i++){
      int n=i+1;
      row(panel.themes[i],panel.theme==n?"✓":"",n==1?0xfffaf7f0:n==2?0xff101010:Color.BLACK,()->{
-      panel.theme=n;save("playerTheme",n);swiss.dirty=true;show(THEME);
+      panel.theme=n;save("playerTheme",n);show(THEME);
      });
     }break;
    case COLOR:
@@ -140,10 +136,6 @@ final class SwissSettings extends LinearLayout {
      });
     }break;
    case DISC:disc();break;
-   case STYLE:
-    for(int i=0;i<designs.length;i++){
-     int n=i;row(designs[i],swiss.mode==i?"✓":"",()->{swiss.choose(n);save("swissDiscMode",n);show(DISC);});
-    }break;
    case SPECTRUM:
     for(int i=0;i<panel.styles.length;i++){
      int n=i;
@@ -165,7 +157,7 @@ final class SwissSettings extends LinearLayout {
     });
     row("Batal","←",()->show(ROOT));break;
    case INFO:
-    note("DISK 0.23.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
+    note("DISK 0.24.0\nSwiss Index · LibVLC · FFmpegKit\n\nPemutar musik lokal independen. Tidak berafiliasi dengan Sony.");break;
   }
   scroll.post(()->scroll.scrollTo(0,offset));
  }
@@ -174,15 +166,22 @@ final class SwissSettings extends LinearLayout {
  void save(String key,int n){prefs.edit().putInt(key,n).apply();}
  void toggle(String title,String key,boolean on,Runnable change){
   row(title,on?"ON":"OFF",()->{
-   change.run();prefs.edit().putBoolean(key,!on).apply();swiss.dirty=true;show(page);
+   change.run();prefs.edit().putBoolean(key,!on).apply();show(page);
   });
  }
  String speed(){return String.format(Locale.US,"%.1f×",panel.speed);}
  void disc(){
-  row("Gaya CD",designs[swiss.mode]+"  ›",()->show(STYLE));
+  preview();
+  section("GAYA PIRINGAN");
+  for(int i=0;i<Reel.names.length;i++){
+   int n=i;
+   row(Reel.names[i],swiss.reel.style==n?"✓":"",()->{
+    swiss.reel.style=n;save(Reel.KEY,n);show(DISC);
+   });
+  }
   TextView rate=label("ROTASI   "+speed(),15,false);line(body,42).addView(rate);
   SeekBar slider=new SeekBar(host);slider.setMin(5);slider.setMax(50);slider.setProgress(Math.round(panel.speed*10));
-  slider.setContentDescription("Kecepatan rotasi CD");
+  slider.setContentDescription("Kecepatan rotasi");
   slider.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
   slider.setProgressTintList(android.content.res.ColorStateList.valueOf(ink));
   slider.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf((ink&0xffffff)|0x40000000));
@@ -194,28 +193,20 @@ final class SwissSettings extends LinearLayout {
    public void onStopTrackingTouch(SeekBar b){}
   });
   body.addView(slider,-1,dp(48));rule(body);
-  toggle("Tulisan dan ukiran CD","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
-  if(swiss.lettering){
-   toggle("Tulisan spidol","swiss.marker",prefs.getBoolean("swiss.marker",true),()->{});
-   toggle("Judul menggantikan artis","swiss.discTitle",prefs.getBoolean("swiss.discTitle",false),()->{});
-   toggle("Nomor acak B dan D","swiss.number",prefs.getBoolean("swiss.number",true),()->{});
-  }
+  if(swiss.reel.style==Reel.MONO)toggle("Ukiran Mono","swiss.lettering",swiss.lettering,()->swiss.lettering=!swiss.lettering);
  }
  void preview(){
   LinearLayout l=line(body,162);
   l.addView(new View(host){
    final Paint p=new Paint(1);
    protected void onDraw(Canvas c){
-    float r=Math.min(getWidth(),getHeight())*.46f;
-    c.translate(getWidth()/2f,getHeight()/2f);
-    p.setColor(ink);c.drawCircle(0,0,r,p);p.setColor(paper);c.drawCircle(0,0,r*.14f,p);
-    p.setStyle(Paint.Style.STROKE);c.drawCircle(0,0,r*.94f,p);c.drawCircle(0,0,r*.27f,p);p.setStyle(Paint.Style.FILL);
+    swiss.reel.draw(c,getWidth()/2f,getHeight()/2f,Math.min(getWidth(),getHeight())*.46f,0,panel.theme,accent);
    }
   },new LayoutParams(0,dp(144),1));
   LinearLayout detail=new LinearLayout(host);detail.setOrientation(VERTICAL);
   l.addView(detail,new LayoutParams(0,-2,1));
   detail.addView(label(panel.themes[panel.theme-1].toUpperCase(Locale.ROOT),16,true),-1,dp(44));
-  rule(detail);detail.addView(label("CD   "+speed(),14,false),-1,dp(44));rule(detail);
+  rule(detail);detail.addView(label(speed(),14,false),-1,dp(44));rule(detail);
   TextView active=label("●  AKTIF",14,false);active.setTextColor(accent);detail.addView(active,-1,dp(44));
   rule(body);
  }
