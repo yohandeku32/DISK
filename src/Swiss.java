@@ -186,25 +186,47 @@ final class Swiss {
   path.reset();path.moveTo(x+sign*8,y);path.lineTo(x-sign*6,y-9);path.lineTo(x-sign*6,y+9);
   path.close();pen.setColor(color);c.drawPath(path,pen);
  }
+ final PianoKeys keys=new PianoKeys();
  private void controls(boolean on){
-  for(int i=-1;i<=1;i+=2){
-   float x=180+i*72;
-   triangle(x,0,i,fg);line(x+i*9,-9,x+i*9,9,3,fg);
+  if(keys.update(shuffle,on,repeat))view.postInvalidateOnAnimation();
+  pen.setStyle(Paint.Style.FILL);
+  for(int i=0;i<5;i++){
+   float d=keys.depth(i);
+   boolean outer=i==0||i==4;
+   int ink=outer?0xfffaf7f0:0xff101010;
+   int face=outer?0xff393939:0xfffaf7f0;
+   c.save();c.translate(48+66*i,0);
+   pen.setColor(0xff090909);c.drawRoundRect(-33,-36,33,36,3,3,pen);
+   c.clipRect(-32,-35,32,35);
+   c.translate(0,6*d);
+   pen.setColor(face);c.drawRoundRect(-32,-35,32,35,2,2,pen);
+   if(d>0){
+    pen.setColor(Color.argb((int)(40*d),0,0,0));c.drawRoundRect(-32,-35,32,35,2,2,pen);
+   }
+   for(int y=16;y<=24;y+=4)line(-14,y,14,y,1.2f,ink);
+   c.translate(0,-8);
+   if(outer){
+    boolean active=i==0?shuffle:repeat;
+    for(int sign=-1;sign<=1;sign+=2){
+     c.save();c.scale(i==0?1:sign,sign);
+     path.reset();path.moveTo(-11,i==0?7:2);
+     if(i==0)path.cubicTo(0,7,-1,-7,10,-7);
+     else path.quadTo(-12,-7,-5,-7);
+     path.lineTo(11,-7);path.moveTo(6,-11);path.lineTo(11,-7);path.lineTo(6,-3);
+     pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2.2f);pen.setColor(ink);
+     c.drawPath(path,pen);pen.setStyle(Paint.Style.FILL);c.restore();
+    }
+    if(active)line(-8,-20,8,-20,3,accent);
+   }else if(i==2){
+    if(on){line(-5,-9,-5,9,5,ink);line(5,-9,5,9,5,ink);}
+    else triangle(1,0,1,ink);
+    line(-8,-20,8,-20,3,accent);
+   }else{
+    int sign=i-2;
+    triangle(-sign,0,sign,ink);line(sign*9,-9,sign*9,9,3,ink);
+   }
+   c.restore();
   }
-  dot(180,0,28,fg);
-  if(on){for(int x:new int[]{175,185})line(x,-10,x,10,5,bg);}
-  else triangle(181,0,1,bg);
-  int a=shuffle?accent:fg,b=repeat?accent:fg;
-  for(int i:new int[]{-1,1}){
-   path.reset();path.moveTo(28,i*7);path.cubicTo(40,i*7,39,-i*7,50,-i*7);
-   path.moveTo(46,-i*7-4);path.lineTo(51,-i*7);path.lineTo(46,-i*7+4);
-   pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(2.2f);pen.setColor(a);c.drawPath(path,pen);
-   c.save();c.translate(320,0);c.scale(i,i);
-   path.reset();path.moveTo(-11,2);path.quadTo(-12,-7,-5,-7);path.lineTo(10,-7);
-   path.moveTo(6,-11);path.lineTo(11,-7);path.lineTo(6,-3);
-   pen.setColor(b);c.drawPath(path,pen);c.restore();pen.setStyle(Paint.Style.FILL);
-  }
-  if(repeat)text("1",317,4,10,mono,10);
  }
  void draw(Canvas canvas,int theme,Song song,String status){
   boolean dark=theme>=2;
@@ -311,7 +333,7 @@ final class Swiss {
    return Math.hypot(x-99,local+row/2)<=85?3:-1;
   }
   if(local<58)return 4;
-  if(local<142)return 5+Math.min(4,(int)(x/72));
+  if(local<142)return x<15||x>=345?-1:5+(int)((x-15)/66);
   if(local>=190)return -1;
   return x<47?2:10;
  }
@@ -380,7 +402,16 @@ final class Swiss {
  boolean touch(MotionEvent e){
   float x=(e.getX()-left)/unit,y=(e.getY()-top)/unit;
   int action=e.getActionMasked(),target=hit(x,y);
-  if(action==MotionEvent.ACTION_DOWN)down=target;
+  if(action==MotionEvent.ACTION_DOWN){
+   down=target;
+   if(down>=5&&down<=9)keys.press(view,down-5);
+  }
+  if(down>=5&&down<=9){
+   if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_DOWN||target!=down){
+    keys.release(view,false,false);down=-1;return true;
+   }
+   if(action==MotionEvent.ACTION_UP)keys.release(view,true,host.prefs.getBoolean(PianoKeys.SOUND,true));
+  }
   if(action==MotionEvent.ACTION_CANCEL){if(down==3)cancelTap(e);endSpin(false);seek=-1;down=-1;view.invalidate();return true;}
   if(down==3&&!songs.isEmpty())return spin(e,x,y,action);
   if(down==4&&live!=null&&live.ready){
