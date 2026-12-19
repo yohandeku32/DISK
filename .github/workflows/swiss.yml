@@ -168,14 +168,19 @@ jobs:
           adb shell input swipe 350 340 350 475 700
           sleep 1
           adb shell uiautomator dump /sdcard/small.xml
+          adb shell test -s /sdcard/small.xml
           if adb shell cat /sdcard/small.xml | grep -q 'text="TRACKS"'; then exit 1; fi
           adb shell input swipe 350 340 350 1150 1200
           sleep 1
+          adb shell cmd media_session dispatch pause
+          sleep 2
           adb shell uiautomator dump /sdcard/list.xml
+          adb shell test -s /sdcard/list.xml
           adb shell cat /sdcard/list.xml | grep -q 'text="TRACKS"'
           adb shell input tap 170 1460
           sleep 1
           adb shell uiautomator dump /sdcard/player.xml
+          adb shell test -s /sdcard/player.xml
           if adb shell cat /sdcard/player.xml | grep -q 'text="TRACKS"'; then exit 1; fi
           echo "Short drag, collapse and mini player expansion passed"
           SCRIPT

@@ -198,6 +198,7 @@ final class TrackIndex extends LinearLayout {
    length.setTextColor(color);
   }
  }
+ int shownTime=-1,shownLeft=-1;
  final Runnable tick=new Runnable(){
   public void run(){
    if(!isShown())return;
@@ -211,7 +212,9 @@ final class TrackIndex extends LinearLayout {
    int d=live==null?0:live.duration(),t=live==null?0:live.position();
    progress.setEnabled(d>0);
    if(!seeking)progress.setProgress(d>0?(int)(1000f*t/d):0);
-   start.setText(host.panel.time(t));end.setText("−"+host.panel.time(Math.max(0,d-t)));
+   int remaining=Math.max(0,d-t);
+   if(shownTime!=t/1000){shownTime=t/1000;start.setText(host.panel.time(t));}
+   if(shownLeft!=remaining/1000){shownLeft=remaining/1000;end.setText("−"+host.panel.time(remaining));}
    postDelayed(this,250);
   }
  };
