@@ -1,7 +1,7 @@
-name: Casio AS-51R APK
+name: Dual Reel APK
 on:
   push:
-    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/casio-sound, main]
+    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/casio-sound, feature/dual-reel, main]
     paths: ['release-0.30.1.txt', 'src/**', 'res/**', 'AndroidManifest.xml', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
@@ -124,7 +124,7 @@ jobs:
           cd verify
           sha256sum -c SHA256SUMS
   resume-test:
-    if: github.ref == 'refs/heads/feature/casio-sound'
+    if: github.ref == 'refs/heads/feature/dual-reel'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 14
