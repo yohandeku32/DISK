@@ -166,8 +166,8 @@ final class Swiss {
  }
  private void spool(float x,float angle,float pack,boolean first){
   c.save();c.translate(x,85);c.rotate(angle);
-  int paper=reel.style==Reel.ORBIT?0xff363636:0xfffaf7f0;
-  int ink=reel.style==Reel.ORBIT?0xfffaf7f0:0xff101010;
+  int paper=reel.style==Reel.MONO?fg:reel.style==Reel.ORBIT?0xff363636:0xfffaf7f0;
+  int ink=reel.style==Reel.MONO?bg:reel.style==Reel.ORBIT?0xfffaf7f0:0xff101010;
   dot(0,0,84,rule);dot(0,0,83.5f,paper);
   for(int i=0;i<3;i++){
    pen.setColor(0xff060606);c.drawPath(window,pen);
@@ -197,8 +197,9 @@ final class Swiss {
   float l=(float)Math.sqrt(6100-5200*progress),r=(float)Math.sqrt(900+5200*progress);
   float turn=(float)Platter.delta(lastMotor,view.motor.angle);
   lastMotor=view.motor.angle;
-  leftTurn=(leftTurn+turn*54/l)%360;
-  rightTurn=(rightTurn+turn*54/r)%360;
+  float drive=spinning?(grabX<(landscape?540:180)?l:r):54;
+  leftTurn=(leftTurn+turn*drive/l)%360;
+  rightTurn=(rightTurn+turn*drive/r)%360;
   float scale=deckScale(row);
   c.save();c.translate(180,(row-27)/2);c.scale(scale,scale);c.translate(-180,-96.5f);
   line(42,140,118,186,1.6f,fg);line(318,140,242,186,1.6f,fg);
