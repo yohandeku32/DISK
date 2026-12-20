@@ -145,42 +145,77 @@ final class Swiss {
   text(s.substring(0,cut),18,y,size,bold,324);
   if(cut<s.length())text(s.substring(cut).trim(),18,y+size,size,bold,324);
  }
- private void monoDisc(){
-  c.save();
-  c.rotate(view.motor.angle);
-  dot(0,0,84.5f,fg);
-  pen.setStyle(Paint.Style.STROKE);
-  pen.setStrokeWidth(.45f);
-  pen.setColor(bg);
-  c.drawCircle(0,0,79,pen);
-  pen.setColor(rule);
-  c.drawCircle(0,0,23,pen);
-  c.rotate(45);
-  line(0,-79,0,-23,.38f,rule);
-  line(0,23,0,79,.38f,rule);
-  pen.setStyle(Paint.Style.FILL);
-  pen.setColor(bg);pen.setTypeface(mono);pen.setTextSize(4.1f);
-  if(lettering){
-  c.drawText(info.engraving,-56-pen.measureText(info.engraving)/2,1.5f,pen);
-  c.drawText("3",42,1.5f,pen);
-  pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(.35f);
-  c.drawCircle(50,0,1.7f,pen);c.drawCircle(52,0,1.7f,pen);
-  c.drawRect(58,-3,64,3,pen);
-  pen.setStyle(Paint.Style.FILL);c.drawText("M",59.8f,1.5f,pen);
-  }
-  c.rotate(-45);
+ private final Path window=new Path();
+ {
+  window.moveTo(-10,32);
+  window.quadTo(0,29,10,32);
+  window.quadTo(14,33,16,40);
+  window.lineTo(22,67);
+  window.quadTo(24,75,16,76);
+  window.quadTo(0,79,-16,76);
+  window.quadTo(-24,75,-22,67);
+  window.lineTo(-16,40);
+  window.quadTo(-14,33,-10,32);
+  window.close();
+ }
+ private float leftTurn,rightTurn,lastMotor,grabX;
+ private String catalogue="D-000";
+ private void printLabel(String label,float x,float y,float size,Typeface font,int color){
+  pen.setTypeface(font);pen.setTextSize(size);pen.setColor(color);
+  c.drawText(label,x-pen.measureText(label)/2,y,pen);
+ }
+ private void spool(float x,float angle,float pack,boolean first){
+  c.save();c.translate(x,85);c.rotate(angle);
+  int paper=reel.style==Reel.ORBIT?0xff363636:0xfffaf7f0;
+  int ink=reel.style==Reel.ORBIT?0xfffaf7f0:0xff101010;
+  dot(0,0,84,rule);dot(0,0,83.5f,paper);
   for(int i=0;i<3;i++){
-   dot(0,-15,1.2f,0xff999999);dot(-.22f,-15.2f,.72f,0xffeeeeee);
+   pen.setColor(0xff060606);c.drawPath(window,pen);
+   c.save();c.clipPath(window);
+   dot(0,0,pack,0xff433a36);
+   dot(0,0,pack-1,0xff221e1c);
+   c.restore();
+   dot(0,24,1.7f,ink);
    c.rotate(120);
   }
-  dot(0,0,11.8f,0xff999999);dot(0,0,11,bg);
+  if(reel.style==Reel.INDEX){
+   for(int i=0;i<60;i++){line(0,79,0,82,i%5==0?1.4f:.45f,ink);c.rotate(6);}
+  }
+  dot(0,0,19,ink);dot(0,0,12,rule);dot(0,0,10,0xff080808);dot(0,0,2,paper);
+  printLabel("STEREO",0,-65,6,mono,ink);
+  printLabel("disk audio",0,-49,11,bold,ink);
+  printLabel("音楽再生",0,-39,6,bold,accent);
+  printLabel("Catalogue",-49,20,6,regular,ink);
+  printLabel(catalogue,-49,28,7,bold,ink);
+  line(-59,33,-39,33,2,accent);
+  printLabel(first?"01":"02",48,32,18,bold,ink);
+  if(reel.style==Reel.MONO&&lettering)printLabel(info.engraving,0,-29,4,mono,ink);
   c.restore();
  }
- private void disc(float x,float y){
-  c.save();c.translate(x,y);
-  if(reel.style==Reel.MONO)monoDisc();
-  else reel.draw(c,0,0,85,view.motor.angle,view.theme,accent);
+ private float deckScale(float row){return Math.min(1,(row-27)/193);}
+ private void deck(float row,float progress,boolean on){
+  float l=(float)Math.sqrt(6100-5200*progress),r=(float)Math.sqrt(900+5200*progress);
+  float turn=(float)Platter.delta(lastMotor,view.motor.angle);
+  lastMotor=view.motor.angle;
+  leftTurn=(leftTurn+turn*54/l)%360;
+  rightTurn=(rightTurn+turn*54/r)%360;
+  float scale=deckScale(row);
+  c.save();c.translate(180,(row-27)/2);c.scale(scale,scale);c.translate(-180,-96.5f);
+  line(42,140,118,186,1.6f,fg);line(318,140,242,186,1.6f,fg);
+  line(118,186,242,186,1.6f,fg);
+  spool(92,leftTurn,l,true);spool(268,rightTurn,r,false);
+  for(int x=118;x<=242;x+=124){
+   dot(x,180,7,fg);dot(x,180,5,rule);dot(x,180,2,bg);
+  }
+  pen.setColor(0xffc7c4bc);c.drawRoundRect(155,173,205,192,3,3,pen);
+  line(166,179,194,179,3,0xff222222);
+  dot(160,187,1.6f,0xff444444);dot(200,187,1.6f,0xff444444);
+  line(175,187,185,187,2,accent);
   c.restore();
+  float y=row-9;
+  text(info.format,10,y,11,mono,53);text(info.channels,68,y,11,mono,56);
+  text(info.rate,129,y,11,mono,74);text(info.depth,208,y,11,mono,60);
+  dot(281,y-4,4,accent);text(on?"PLAYING":"PAUSED",291,y,11,mono,65);
  }
  private void triangle(float x,float y,float sign,int color){
   path.reset();path.moveTo(x+sign*8,y);path.lineTo(x-sign*6,y-9);path.lineTo(x-sign*6,y+9);
@@ -268,18 +303,11 @@ final class Swiss {
   if(landscape){line(360,0,360,380,.65f,rule);c.translate(360,0);}
   else c.translate(0,bottom);
   float row=landscape?190:182+extra*.42f;
-  line(0,0,360,0,.65f,rule);line(198,0,198,row,.65f,rule);
-  disc(99,row/2);
-  float step=row/5;
-  text(info.format,215,step*.7f,15,regular,132);
-  text(info.channels,215,step*1.7f,15,regular,132);
-  text(info.rate,215,step*2.7f,15,mono,132);
-  text(info.depth,215,step*3.7f,15,mono,132);
-  for(int i=1;i<=4;i++)line(215,i*step,344,i*step,.5f,rule);
-  dot(220,step*4.5f,5,accent);text(on?"PLAYING":"PAUSED",235,step*4.5f+5,14,mono,110);
-  c.translate(0,row);line(0,0,360,0,.65f,rule);
+  line(0,0,360,0,.65f,rule);
   int d=live!=null&&live.ready?live.duration():info.duration;
   int t=spinning?(int)positionMs:seek>=0?(int)(seek*d):live!=null&&live.ready?Math.min(d,live.position()):0;
+  deck(row,d>0?Math.max(0f,Math.min(1f,(float)t/d)):0f,on);
+  c.translate(0,row);line(0,0,360,0,.65f,rule);
   if(current!=null&&d>0&&host.visible)vinyl.prepare(current.uri,t,d);
   float end=18+(d>0?324f*t/d:0);
   line(18,24,342,24,2,0x66888888);line(18,24,end,24,2.5f,fg);dot(end,24,5.5f,accent);
@@ -311,6 +339,7 @@ final class Swiss {
  private void refreshLabels(){
   if(total!=songs.size()||number!=index){
    total=songs.size();number=index;
+   catalogue=String.format(Locale.US,"D-%03d",Math.max(0,number+1));
    track=String.format(Locale.US,"TRACK %02d / %02d",total==0?0:number+1,total);
   }
   int n=total==0?0:repeat?index:nextIndex();
@@ -330,7 +359,8 @@ final class Swiss {
   float local=y-(landscape?190:450+extra);
   if(local<0){
    float row=landscape?190:182+extra*.42f;
-   return Math.hypot(x-99,local+row/2)<=85?3:-1;
+   float scale=deckScale(row);
+   return Math.hypot(Math.abs(x-180)-88*scale,local+(row+27)/2+11.5f*scale)<=84*scale?3:-1;
   }
   if(local<58)return 4;
   if(local<142)return x<15||x>=345?-1:5+(int)((x-15)/66);
@@ -355,7 +385,10 @@ final class Swiss {
   view.invalidate();
  }
  private boolean spin(MotionEvent e,float x,float y,int action){
-  double dx=x-(landscape?459:99),dy=y-(landscape?95:359+extra*.79f);
+  float row=landscape?190:182+extra*.42f,scale=deckScale(row);
+  float mid=landscape?540:180;
+  if(action==MotionEvent.ACTION_DOWN)grabX=mid+(x<mid?-88:88)*scale;
+  double dx=x-grabX,dy=y-(landscape?190:450+extra)+(row+27)/2+11.5f*scale;
   double angle=Math.toDegrees(Math.atan2(dy,dx));
   boolean outsideHub=Math.hypot(dx,dy)>14;
   if(action==MotionEvent.ACTION_DOWN){
