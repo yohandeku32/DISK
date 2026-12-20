@@ -1,8 +1,8 @@
-name: Dual Reel APK
+name: Single Reel APK
 on:
   push:
-    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/casio-sound, feature/dual-reel, main]
-    paths: ['release-0.31.0.txt', 'src/**', 'res/**', 'AndroidManifest.xml', 'build.gradle', '.github/workflows/swiss.yml']
+    branches: [feature/swiss-index, feature/mono-only, feature/custom-accent, feature/casio-sound, feature/single-reel, main]
+    paths: ['release-0.31.1.txt', 'src/**', 'res/**', 'AndroidManifest.xml', 'build.gradle', '.github/workflows/swiss.yml']
 permissions:
   contents: read
 jobs:
@@ -85,10 +85,10 @@ jobs:
           PASS=$(openssl rand -hex 24)
           export PASS
           keytool -genkeypair -alias disk -keystore "$RUNNER_TEMP/key.jks" -storepass:env PASS -keyalg RSA -validity 10000 -dname CN=DISK
-          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.31.0.apk aligned.apk
-          apksigner verify --verbose DISK-0.31.0.apk
-          aapt dump badging DISK-0.31.0.apk | head -8
-          sha256sum DISK-0.31.0.apk > SHA256SUMS
+          apksigner sign --ks "$RUNNER_TEMP/key.jks" --ks-pass env:PASS --out DISK-0.31.1.apk aligned.apk
+          apksigner verify --verbose DISK-0.31.1.apk
+          aapt dump badging DISK-0.31.1.apk | head -8
+          sha256sum DISK-0.31.1.apk > SHA256SUMS
           unzip -p aligned.apk "classes*.dex" | strings > classes.txt
           grep -F TrackIndex classes.txt
           grep -F "Lid/deku/disk/AccentPicker;" classes.txt
@@ -99,7 +99,7 @@ jobs:
         with:
           name: DISK-Swiss
           path: |
-            DISK-0.31.0.apk
+            DISK-0.31.1.apk
             SHA256SUMS
   publish:
     if: github.ref == 'refs/heads/main'
@@ -111,20 +111,20 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: DISK-Swiss
-      - name: Publish and verify Dual Reel
+      - name: Publish and verify Single Reel
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           sha256sum -c SHA256SUMS
-          gh release create v0.31.0 DISK-0.31.0.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.31.0 · Dual Reel' --notes 'Dua gulungan berlabel, roller dan kepala pita, transfer pita mengikuti progres lagu, serta scratch di kedua gulungan. Suara tombol masuk dan lepas dari rekaman Casio AS-51R oleh OneKellyOrdered (CC0), https://freesound.org/people/OneKellyOrdered/sounds/624637/ . Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
-          gh release download v0.31.0 -p DISK-0.31.0.apk -D verify
+          gh release create v0.31.1 DISK-0.31.1.apk SHA256SUMS --target "$GITHUB_SHA" --title 'DISK 0.31.1 · Single Reel' --notes 'Satu piringan berlabel dengan tiga bukaan trapesium di kiri, informasi audio di kanan, dan kontrol scratch pada piringan. Suara tombol masuk dan lepas dari rekaman Casio AS-51R oleh OneKellyOrdered (CC0), https://freesound.org/people/OneKellyOrdered/sounds/624637/ . Kunci tanda tangan baru. Instalasi di atas versi lama dapat gagal. Menghapus aplikasi menghapus favorit dan pengaturan lokal. LibVLC: https://code.videolan.org/videolan/vlc-android · FFmpegKit: https://github.com/moizhassankh/ffmpeg-kit-android-16KB'
+          gh release download v0.31.1 -p DISK-0.31.1.apk -D verify
           cp SHA256SUMS verify/
           cd verify
           sha256sum -c SHA256SUMS
   resume-test:
-    if: github.ref == 'refs/heads/feature/dual-reel'
+    if: github.ref == 'refs/heads/feature/single-reel'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 14
@@ -145,7 +145,7 @@ jobs:
           cat > check.sh <<'SCRIPT'
           set -eu
           trap 'adb logcat -d -s DISK:I AndroidRuntime:E; adb shell dumpsys media_session | grep -E "state=|description=" || true' EXIT
-          adb install -g DISK-0.31.0.apk
+          adb install -g DISK-0.31.1.apk
           adb shell wm size 720x1560
           adb shell settings put secure immersive_mode_confirmations confirmed
           adb shell wm dismiss-keyguard
